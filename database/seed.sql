@@ -1,0 +1,273 @@
+-- Có thể nạp cấu hình đăng nhập demo riêng từ database/.env.demo.sql trên máy local.
+-- One transaction: repeat imports skip the fixture once its unique member email exists.
+SET NAMES utf8mb4;
+USE library_db;
+
+DROP PROCEDURE IF EXISTS seed_library_demo;
+DELIMITER //
+CREATE PROCEDURE seed_library_demo()
+seed: BEGIN
+    DECLARE reader_id, staff_id, literature_id, science_id INT;
+    DECLARE first_author, second_author, first_book, second_book, loan_copy INT;
+    DECLARE EXIT HANDLER FOR SQLEXCEPTION
+    BEGIN
+        ROLLBACK;
+        RESIGNAL;
+    END;
+    START TRANSACTION;
+    -- Create the local demo administrator even when an older seed was imported.
+    IF NOT EXISTS (SELECT 1 FROM users WHERE email = 'admin@demo.invalid') THEN
+        INSERT INTO users (full_name, email, password_hash, role, status)
+        VALUES ('Quản trị viên mẫu', 'admin@demo.invalid',
+                COALESCE(@demo_admin_hash, '!'), 'admin',
+                IF(@demo_admin_hash IS NULL, 'locked', 'active'));
+    END IF;
+
+    IF EXISTS (SELECT 1 FROM users WHERE email = 'reader@demo.invalid') THEN
+        COMMIT;
+        LEAVE seed;
+    END IF;
+
+    -- Historical demo accounts are locked. The application creates live accounts.
+    INSERT INTO users (full_name, email, password_hash, role, status)
+    VALUES ('Bạn đọc mẫu', 'reader@demo.invalid', '$2b$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy', 'member', 'locked');
+    SET reader_id = LAST_INSERT_ID();
+    INSERT INTO users (full_name, email, password_hash, role, status)
+    VALUES ('Thủ thư mẫu', 'staff@demo.invalid', '$2b$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy', 'librarian', 'locked');
+    SET staff_id = LAST_INSERT_ID();
+
+    INSERT INTO categories (name) VALUES ('Văn học');
+    SET literature_id = LAST_INSERT_ID();
+    INSERT INTO categories (name) VALUES ('Khoa học');
+    SET science_id = LAST_INSERT_ID();
+
+    INSERT INTO authors (name) VALUES ('Tô Hoài');
+    SET first_author = LAST_INSERT_ID();
+    INSERT INTO authors (name) VALUES ('Stephen Hawking');
+    SET second_author = LAST_INSERT_ID();
+
+    INSERT INTO books (title, author_id, category_id) VALUES ('Dế Mèn phiêu lưu ký', first_author, literature_id);
+    SET first_book = LAST_INSERT_ID();
+    INSERT INTO books (title, author_id, category_id) VALUES ('Lược sử thời gian', second_author, science_id);
+    SET second_book = LAST_INSERT_ID();
+
+    INSERT INTO book_copies (book_id, barcode) VALUES (first_book, 'VH-001');
+    SET loan_copy = LAST_INSERT_ID();
+    INSERT INTO book_copies (book_id, barcode) VALUES (first_book, 'VH-002'), (second_book, 'KH-001');
+
+    INSERT INTO borrow_records (user_id, book_id, copy_id, status, request_date, approved_date, due_date, return_date, processed_by)
+    VALUES (reader_id, first_book, loan_copy, 'returned', NOW() - INTERVAL 10 DAY, NOW() - INTERVAL 9 DAY,
+            CURRENT_DATE - INTERVAL 2 DAY, NOW() - INTERVAL 3 DAY, staff_id);
+    INSERT INTO reviews (user_id, book_id, rating, comment)
+    VALUES (reader_id, first_book, 5, 'Câu chuyện dễ đọc và giàu hình ảnh.');
+    COMMIT;
+END//
+DELIMITER ;
+CALL seed_library_demo();
+DROP PROCEDURE seed_library_demo;
+
+-- Extend the original seed on both new and existing installations.
+DROP PROCEDURE IF EXISTS seed_library_catalog;
+DELIMITER //
+CREATE PROCEDURE seed_library_catalog()
+BEGIN
+    DECLARE EXIT HANDLER FOR SQLEXCEPTION
+    BEGIN
+        ROLLBACK;
+        RESIGNAL;
+    END;
+    START TRANSACTION;
+
+    INSERT INTO categories(name, description) SELECT 'Văn học', 'Tiểu thuyết, truyện ngắn, văn học Việt Nam và thế giới.' WHERE NOT EXISTS (SELECT 1 FROM categories WHERE name = 'Văn học');
+
+    INSERT INTO categories(name, description) SELECT 'Khoa học', 'Vật lý, thiên văn, sinh học và khoa học thường thức.' WHERE NOT EXISTS (SELECT 1 FROM categories WHERE name = 'Khoa học');
+
+    INSERT INTO categories(name, description) SELECT 'Công nghệ', 'Kỹ thuật phần mềm, thuật toán và khoa học máy tính.' WHERE NOT EXISTS (SELECT 1 FROM categories WHERE name = 'Công nghệ');
+
+    INSERT INTO categories(name, description) SELECT 'Lịch sử', 'Lịch sử Việt Nam, văn minh nhân loại và khảo cứu.' WHERE NOT EXISTS (SELECT 1 FROM categories WHERE name = 'Lịch sử');
+
+    INSERT INTO categories(name, description) SELECT 'Kinh tế & Kỹ năng', 'Tư duy hệ thống, quản trị và kinh tế học hành vi.' WHERE NOT EXISTS (SELECT 1 FROM categories WHERE name = 'Kinh tế & Kỹ năng');
+
+    INSERT INTO authors(name, bio) SELECT 'Tô Hoài', 'Nhà văn lớn của văn học hiện đại Việt Nam, tác giả Dế Mèn phiêu lưu ký.' WHERE NOT EXISTS (SELECT 1 FROM authors WHERE name = 'Tô Hoài');
+
+    INSERT INTO authors(name, bio) SELECT 'Stephen Hawking', 'Nhà vật lý lý thuyết và vũ trụ học người Anh, tác giả Lược sử thời gian.' WHERE NOT EXISTS (SELECT 1 FROM authors WHERE name = 'Stephen Hawking');
+
+    INSERT INTO authors(name, bio) SELECT 'Nguyễn Nhật Ánh', 'Nhà văn Việt Nam nổi tiếng với các tác phẩm dành cho tuổi thơ và thanh thiếu niên.' WHERE NOT EXISTS (SELECT 1 FROM authors WHERE name = 'Nguyễn Nhật Ánh');
+
+    INSERT INTO authors(name, bio) SELECT 'Robert C. Martin', 'Kỹ sư phần mềm và tác giả các cuốn sách kinh điển về mã nguồn sạch và kiến trúc.' WHERE NOT EXISTS (SELECT 1 FROM authors WHERE name = 'Robert C. Martin');
+
+    INSERT INTO authors(name, bio) SELECT 'Yuval Noah Harari', 'Nhà sử học và giáo sư Đại học Hebrew, tác giả bộ sách Sapiens.' WHERE NOT EXISTS (SELECT 1 FROM authors WHERE name = 'Yuval Noah Harari');
+
+    INSERT INTO authors(name, bio) SELECT 'Daniel Kahneman', 'Nhà tâm lý học đoạt giải Nobel Kinh tế năm 2002 về khoa học ra quyết định.' WHERE NOT EXISTS (SELECT 1 FROM authors WHERE name = 'Daniel Kahneman');
+
+    INSERT INTO authors(name, bio) SELECT 'Nam Cao', 'Nhà văn hiện thực xuất sắc của văn học Việt Nam giai đoạn 1930–1945.' WHERE NOT EXISTS (SELECT 1 FROM authors WHERE name = 'Nam Cao');
+
+    INSERT INTO books(title, isbn, author_id, category_id, publisher, publish_year, description, cover_url)
+    SELECT 'Dế Mèn phiêu lưu ký', '978-604-2-11201-7', a.id, c.id, 'NXB Kim Đồng', 2020, 'Tác phẩm văn học thiếu nhi kinh điển kể về hành trình trưởng thành, những bài học đường đời và khát vọng hòa bình của chú Dế Mèn qua thế giới loài vật sống động.', NULL
+    FROM authors a JOIN categories c ON c.name = 'Văn học'
+    WHERE a.id = (SELECT MIN(id) FROM authors WHERE name = 'Tô Hoài')
+      AND NOT EXISTS (SELECT 1 FROM books b WHERE b.isbn = '978-604-2-11201-7' OR (b.title = 'Dế Mèn phiêu lưu ký' AND b.author_id = a.id));
+
+    INSERT INTO books(title, isbn, author_id, category_id, publisher, publish_year, description, cover_url)
+    SELECT 'Lược sử thời gian', '978-604-1-15420-3', a.id, c.id, 'NXB Trẻ', 2019, 'Cuốn sách khoa học phổ thông nổi tiếng giải thích các khái niệm về Big Bang, lỗ đen, không-thời gian và bản chất của vũ trụ bằng ngôn ngữ dễ tiếp cận.', NULL
+    FROM authors a JOIN categories c ON c.name = 'Khoa học'
+    WHERE a.id = (SELECT MIN(id) FROM authors WHERE name = 'Stephen Hawking')
+      AND NOT EXISTS (SELECT 1 FROM books b WHERE b.isbn = '978-604-1-15420-3' OR (b.title = 'Lược sử thời gian' AND b.author_id = a.id));
+
+    INSERT INTO books(title, isbn, author_id, category_id, publisher, publish_year, description, cover_url)
+    SELECT 'Cho tôi xin một vé đi tuổi thơ', '978-604-1-09872-1', a.id, c.id, 'NXB Trẻ', 2018, 'Những trang viết trong trẻo, dí dỏm đưa người đọc trở về thế giới tuổi thơ đầy trí tưởng tượng của cu Mùi và những người bạn nhỏ.', NULL
+    FROM authors a JOIN categories c ON c.name = 'Văn học'
+    WHERE a.id = (SELECT MIN(id) FROM authors WHERE name = 'Nguyễn Nhật Ánh')
+      AND NOT EXISTS (SELECT 1 FROM books b WHERE b.isbn = '978-604-1-09872-1' OR (b.title = 'Cho tôi xin một vé đi tuổi thơ' AND b.author_id = a.id));
+
+    INSERT INTO books(title, isbn, author_id, category_id, publisher, publish_year, description, cover_url)
+    SELECT 'Clean Code — Mã sạch và con đường trở thành lập trình viên giỏi', '978-0-13-235088-4', a.id, c.id, 'Prentice Hall / NXB Dân Trí', 2021, 'Hệ thống nguyên tắc, ví dụ thực tế và kỹ thuật tái cấu trúc giúp viết mã nguồn dễ đọc, dễ kiểm thử và bền vững khi làm việc theo nhóm.', NULL
+    FROM authors a JOIN categories c ON c.name = 'Công nghệ'
+    WHERE a.id = (SELECT MIN(id) FROM authors WHERE name = 'Robert C. Martin')
+      AND NOT EXISTS (SELECT 1 FROM books b WHERE b.isbn = '978-0-13-235088-4' OR (b.title = 'Clean Code — Mã sạch và con đường trở thành lập trình viên giỏi' AND b.author_id = a.id));
+
+    INSERT INTO books(title, isbn, author_id, category_id, publisher, publish_year, description, cover_url)
+    SELECT 'Sapiens: Lược sử loài người', '978-604-9-22410-9', a.id, c.id, 'NXB Tri Thức', 2021, 'Góc nhìn bao quát về lịch sử tiến hóa của loài Homo sapiens từ cuộc Cách mạng Nhận thức, Nông nghiệp đến Khoa học hiện đại.', NULL
+    FROM authors a JOIN categories c ON c.name = 'Lịch sử'
+    WHERE a.id = (SELECT MIN(id) FROM authors WHERE name = 'Yuval Noah Harari')
+      AND NOT EXISTS (SELECT 1 FROM books b WHERE b.isbn = '978-604-9-22410-9' OR (b.title = 'Sapiens: Lược sử loài người' AND b.author_id = a.id));
+
+    INSERT INTO books(title, isbn, author_id, category_id, publisher, publish_year, description, cover_url)
+    SELECT 'Tư duy nhanh và chậm', '978-604-5-89012-4', a.id, c.id, 'NXB Thế Giới', 2022, 'Khám phá hai hệ thống vận hành của bộ não con người — trực giác nhanh và phân tích chậm — cùng các thiên kiến nhận thức ảnh hưởng đến quyết định hàng ngày.', NULL
+    FROM authors a JOIN categories c ON c.name = 'Kinh tế & Kỹ năng'
+    WHERE a.id = (SELECT MIN(id) FROM authors WHERE name = 'Daniel Kahneman')
+      AND NOT EXISTS (SELECT 1 FROM books b WHERE b.isbn = '978-604-5-89012-4' OR (b.title = 'Tư duy nhanh và chậm' AND b.author_id = a.id));
+
+    INSERT INTO books(title, isbn, author_id, category_id, publisher, publish_year, description, cover_url)
+    SELECT 'Chí Phèo và tuyển tập truyện ngắn', '978-604-0-25891-0', a.id, c.id, 'NXB Văn Học', 2017, 'Tuyển tập những truyện ngắn hiện thực sâu sắc nhất của Nam Cao phản ánh thân phận con người và bi kịch bị tha hóa trước năm 1945.', NULL
+    FROM authors a JOIN categories c ON c.name = 'Văn học'
+    WHERE a.id = (SELECT MIN(id) FROM authors WHERE name = 'Nam Cao')
+      AND NOT EXISTS (SELECT 1 FROM books b WHERE b.isbn = '978-604-0-25891-0' OR (b.title = 'Chí Phèo và tuyển tập truyện ngắn' AND b.author_id = a.id));
+
+    INSERT INTO books(title, isbn, author_id, category_id, publisher, publish_year, description, cover_url)
+    SELECT 'Clean Architecture — Kiến trúc phần mềm sạch', '978-0-13-449416-6', a.id, c.id, 'Pearson / NXB Công Thương', 2023, 'Hướng dẫn tổ chức ranh giới mô-đun, nguyên lý SOLID và tách biệt nghiệp vụ khỏi cơ sở dữ liệu cũng như giao diện người dùng.', NULL
+    FROM authors a JOIN categories c ON c.name = 'Công nghệ'
+    WHERE a.id = (SELECT MIN(id) FROM authors WHERE name = 'Robert C. Martin')
+      AND NOT EXISTS (SELECT 1 FROM books b WHERE b.isbn = '978-0-13-449416-6' OR (b.title = 'Clean Architecture — Kiến trúc phần mềm sạch' AND b.author_id = a.id));
+
+    INSERT INTO book_copies(book_id, barcode, status, condition_note)
+    SELECT MIN(b.id), 'VH-001', 'available', 'Bìa còn mới, đầy đủ trang'
+    FROM books b WHERE b.title = 'Dế Mèn phiêu lưu ký'
+      AND NOT EXISTS (SELECT 1 FROM book_copies WHERE barcode = 'VH-001')
+    HAVING COUNT(*) > 0;
+
+    INSERT INTO book_copies(book_id, barcode, status, condition_note)
+    SELECT MIN(b.id), 'VH-002', 'available', 'Bản tái bản 2020'
+    FROM books b WHERE b.title = 'Dế Mèn phiêu lưu ký'
+      AND NOT EXISTS (SELECT 1 FROM book_copies WHERE barcode = 'VH-002')
+    HAVING COUNT(*) > 0;
+
+    INSERT INTO book_copies(book_id, barcode, status, condition_note)
+    SELECT MIN(b.id), 'KH-001', 'available', NULL
+    FROM books b WHERE b.title = 'Lược sử thời gian'
+      AND NOT EXISTS (SELECT 1 FROM book_copies WHERE barcode = 'KH-001')
+    HAVING COUNT(*) > 0;
+
+    INSERT INTO book_copies(book_id, barcode, status, condition_note)
+    SELECT MIN(b.id), 'KH-002', 'available', 'Tình trạng tốt'
+    FROM books b WHERE b.title = 'Lược sử thời gian'
+      AND NOT EXISTS (SELECT 1 FROM book_copies WHERE barcode = 'KH-002')
+    HAVING COUNT(*) > 0;
+
+    INSERT INTO book_copies(book_id, barcode, status, condition_note)
+    SELECT MIN(b.id), 'VH-003', 'available', 'Sách mới nhập'
+    FROM books b WHERE b.title = 'Cho tôi xin một vé đi tuổi thơ'
+      AND NOT EXISTS (SELECT 1 FROM book_copies WHERE barcode = 'VH-003')
+    HAVING COUNT(*) > 0;
+
+    INSERT INTO book_copies(book_id, barcode, status, condition_note)
+    SELECT MIN(b.id), 'VH-004', 'damaged', 'Rách nhẹ gáy sách, chờ đóng lại'
+    FROM books b WHERE b.title = 'Cho tôi xin một vé đi tuổi thơ'
+      AND NOT EXISTS (SELECT 1 FROM book_copies WHERE barcode = 'VH-004')
+    HAVING COUNT(*) > 0;
+
+    INSERT INTO book_copies(book_id, barcode, status, condition_note)
+    SELECT MIN(b.id), 'CN-001', 'available', NULL
+    FROM books b WHERE b.title = 'Clean Code — Mã sạch và con đường trở thành lập trình viên giỏi'
+      AND NOT EXISTS (SELECT 1 FROM book_copies WHERE barcode = 'CN-001')
+    HAVING COUNT(*) > 0;
+
+    INSERT INTO book_copies(book_id, barcode, status, condition_note)
+    SELECT MIN(b.id), 'CN-002', 'available', 'Tình trạng tốt'
+    FROM books b WHERE b.title = 'Clean Code — Mã sạch và con đường trở thành lập trình viên giỏi'
+      AND NOT EXISTS (SELECT 1 FROM book_copies WHERE barcode = 'CN-002')
+    HAVING COUNT(*) > 0;
+
+    INSERT INTO book_copies(book_id, barcode, status, condition_note)
+    SELECT MIN(b.id), 'CN-003', 'available', 'Bản bìa mềm'
+    FROM books b WHERE b.title = 'Clean Code — Mã sạch và con đường trở thành lập trình viên giỏi'
+      AND NOT EXISTS (SELECT 1 FROM book_copies WHERE barcode = 'CN-003')
+    HAVING COUNT(*) > 0;
+
+    INSERT INTO book_copies(book_id, barcode, status, condition_note)
+    SELECT MIN(b.id), 'LS-001', 'available', 'Bìa cứng, nguyên vẹn'
+    FROM books b WHERE b.title = 'Sapiens: Lược sử loài người'
+      AND NOT EXISTS (SELECT 1 FROM book_copies WHERE barcode = 'LS-001')
+    HAVING COUNT(*) > 0;
+
+    INSERT INTO book_copies(book_id, barcode, status, condition_note)
+    SELECT MIN(b.id), 'LS-002', 'available', 'Tình trạng tốt'
+    FROM books b WHERE b.title = 'Sapiens: Lược sử loài người'
+      AND NOT EXISTS (SELECT 1 FROM book_copies WHERE barcode = 'LS-002')
+    HAVING COUNT(*) > 0;
+
+    INSERT INTO book_copies(book_id, barcode, status, condition_note)
+    SELECT MIN(b.id), 'KT-001', 'available', 'Bản in 2022'
+    FROM books b WHERE b.title = 'Tư duy nhanh và chậm'
+      AND NOT EXISTS (SELECT 1 FROM book_copies WHERE barcode = 'KT-001')
+    HAVING COUNT(*) > 0;
+
+    INSERT INTO book_copies(book_id, barcode, status, condition_note)
+    SELECT MIN(b.id), 'KT-002', 'lost', 'Bạn đọc báo mất kỳ trước'
+    FROM books b WHERE b.title = 'Tư duy nhanh và chậm'
+      AND NOT EXISTS (SELECT 1 FROM book_copies WHERE barcode = 'KT-002')
+    HAVING COUNT(*) > 0;
+
+    INSERT INTO book_copies(book_id, barcode, status, condition_note)
+    SELECT MIN(b.id), 'VH-005', 'available', 'Tình trạng tốt'
+    FROM books b WHERE b.title = 'Chí Phèo và tuyển tập truyện ngắn'
+      AND NOT EXISTS (SELECT 1 FROM book_copies WHERE barcode = 'VH-005')
+    HAVING COUNT(*) > 0;
+
+    INSERT INTO book_copies(book_id, barcode, status, condition_note)
+    SELECT MIN(b.id), 'CN-004', 'available', 'Sách mới nhập kho'
+    FROM books b WHERE b.title = 'Clean Architecture — Kiến trúc phần mềm sạch'
+      AND NOT EXISTS (SELECT 1 FROM book_copies WHERE barcode = 'CN-004')
+    HAVING COUNT(*) > 0;
+
+    -- Optional local credentials are provided as session variables.
+    UPDATE users SET password_hash = @demo_reader_hash, status = 'active'
+    WHERE email = 'reader@demo.invalid' AND role = 'member' AND @demo_reader_hash IS NOT NULL;
+    UPDATE users SET password_hash = @demo_staff_hash, status = 'active'
+    WHERE email = 'staff@demo.invalid' AND role = 'librarian' AND @demo_staff_hash IS NOT NULL;
+    UPDATE users SET password_hash = @demo_admin_hash, status = 'active'
+    WHERE email = 'admin@demo.invalid' AND role = 'admin' AND @demo_admin_hash IS NOT NULL;
+
+    -- Pending and overdue loans for testing the reader, queue and statistics screens.
+    INSERT INTO borrow_records(user_id, book_id, status)
+    SELECT u.id, c.book_id, 'pending'
+    FROM users u JOIN book_copies c ON c.barcode = 'VH-003' AND c.status = 'available'
+    WHERE u.email = 'reader@demo.invalid'
+      AND NOT EXISTS (SELECT 1 FROM borrow_records r WHERE r.user_id = u.id AND r.book_id = c.book_id);
+
+    INSERT INTO borrow_records(user_id, book_id, copy_id, status, request_date, approved_date, due_date, processed_by)
+    SELECT u.id, c.book_id, c.id, 'borrowing', NOW() - INTERVAL 12 DAY, NOW() - INTERVAL 11 DAY, CURRENT_DATE - INTERVAL 2 DAY, s.id
+    FROM users u JOIN users s ON s.email = 'staff@demo.invalid'
+    JOIN book_copies c ON c.barcode = 'CN-001' AND c.status = 'available'
+    WHERE u.email = 'reader@demo.invalid'
+      AND NOT EXISTS (SELECT 1 FROM borrow_records r WHERE r.user_id = u.id AND r.book_id = c.book_id)
+      AND NOT EXISTS (SELECT 1 FROM borrow_records r WHERE r.copy_id = c.id AND r.status = 'borrowing');
+    IF ROW_COUNT() > 0 THEN
+        UPDATE book_copies SET status = 'borrowed' WHERE barcode = 'CN-001';
+    END IF;
+
+    COMMIT;
+END//
+DELIMITER ;
+CALL seed_library_catalog();
+DROP PROCEDURE seed_library_catalog;

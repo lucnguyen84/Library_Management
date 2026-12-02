@@ -1,0 +1,16 @@
+import { Router } from 'express'
+
+/**
+ * Builds the /api/auth router.
+ */
+export function createAuthRouter({ authController, authenticate }) {
+  const router = Router()
+
+  router.post('/register', authController.register)
+  router.post('/login', authController.login)
+  router.post('/google', authController.googleLogin)
+  router.post('/logout', authController.logout)
+  router.get('/me', authenticate, authController.me)
+
+  return router
+}
