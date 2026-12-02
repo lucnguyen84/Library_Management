@@ -2,14 +2,14 @@
 
 Ứng dụng giúp bạn đọc tìm sách, gửi yêu cầu mượn và theo dõi hạn trả. Thủ thư quản lý từng cuốn theo mã vạch, từ lúc nhập kho đến lúc giao và nhận lại sách. Quản trị viên phụ trách tài khoản và quyền truy cập.
 
-**Trạng thái dự án:** Repo hiện có khung giao diện React chạy bằng Vite. Các màn hình và quy tắc dưới đây là phạm vi nhóm dự kiến triển khai với React, API Node.js và MySQL. Thư mục `server/` dành cho API, `database/` dành cho script tạo bảng và dữ liệu mẫu. Xem [yêu cầu dự án](MOCK_PROJECT_REQUIREMENTS.md).
+**Trạng thái dự án:** Thư mục `client/` đã hoàn thiện toàn bộ giao diện React + Vite + React Router (hỗ trợ cả chế độ kết nối REST API thật và chế độ xem trước dữ liệu mẫu kèm thanh chuyển nhanh vai trò). Thư mục `server/` đã triển khai API Node.js + Express + MySQL cho xác thực người dùng (đăng ký, đăng nhập, đăng nhập bằng Google, phiên JWT) và tra cứu danh mục/chi tiết sách. Thư mục `database/` chứa script tạo bảng và dữ liệu mẫu. Xem [yêu cầu dự án](MOCK_PROJECT_REQUIREMENTS.md).
 
 ## Màn hình và quyền sử dụng
 
 | Màn hình | Ai được dùng | Chức năng |
 | --- | --- | --- |
 | Danh mục và chi tiết sách | Tất cả, kể cả khách | Tìm theo tên, lọc theo thể loại, sắp xếp danh sách. Xem tác giả, mô tả, số bản còn, điểm trung bình và đánh giá công khai. |
-| Đăng ký, đăng nhập và hồ sơ | Khách đăng ký hoặc đăng nhập. Người đã đăng nhập quản lý hồ sơ | Đăng ký luôn tạo tài khoản bạn đọc (`member`). Chủ tài khoản cập nhật hồ sơ, đổi mật khẩu và đăng xuất. |
+| Đăng ký, đăng nhập và hồ sơ | Khách đăng ký hoặc đăng nhập. Người đã đăng nhập quản lý hồ sơ | Đăng ký luôn tạo tài khoản bạn đọc (`member`). Hỗ trợ đăng nhập bằng Google (tự tạo tài khoản `member` cho email mới đã xác minh, giữ nguyên vai trò với tài khoản đã có, không thay đổi schema database). Chủ tài khoản cập nhật hồ sơ, đổi mật khẩu và đăng xuất. |
 | Phiếu mượn của tôi | Bạn đọc | Gửi yêu cầu từ trang chi tiết sách. Xem trạng thái, hạn trả, lý do từ chối và lịch sử của mình. Hủy phiếu còn chờ duyệt. |
 | Đánh giá trên trang sách | Bạn đọc đã trả sách | Chấm từ 1 đến 5 sao, viết nhận xét, sửa hoặc xóa đánh giá của mình. Mỗi bạn đọc có một đánh giá cho mỗi đầu sách. |
 | Quản lý kho | Thủ thư (`librarian`) | Thêm, xem, sửa, xóa đầu sách. Quản lý tác giả, thể loại, nhập bản sao theo mã vạch và ghi nhận sách hỏng hoặc mất. Chỉ xóa đầu sách khi các bản sao và lịch sử mượn cho phép. |
@@ -47,6 +47,12 @@ Mở terminal tại thư mục gốc repo và kết nối đến MySQL local. V�
 mysql -h 127.0.0.1 -P 3306 -u root -p
 ```
 
+Trên Windows PowerShell, nếu lệnh `mysql` chưa được thêm vào `PATH`, có thể gọi trực tiếp đường dẫn cài đặt mặc định:
+
+```powershell
+& "C:\Program Files\MySQL\MySQL Server 8.4\bin\mysql.exe" -h 127.0.0.1 -P 3306 -u root -p
+```
+
 Tại dấu nhắc `mysql>`, chạy hai file theo thứ tự dưới đây. [schema.sql](database/schema.sql) tạo database `library_db` và 7 bảng. [seed.sql](database/seed.sql) nạp dữ liệu demo cho môi trường local.
 
 ```sql
@@ -67,14 +73,88 @@ WHERE email = 'admin@demo.invalid' AND role = 'admin' AND @demo_admin_hash IS NO
 
 Lệnh `SOURCE` chạy bên trong MySQL CLI. [Hướng dẫn chạy file SQL của MySQL](https://dev.mysql.com/doc/refman/8.4/en/batch-mode.html)
 
+## Chạy API Backend (Node.js + Express)
+
+Cài Node.js và npm. Từ thư mục gốc của repo, cài đặt các gói cho backend:
+
+```sh
+cd server
+npm ci
+```
+
+Tạo file cấu hình môi trường `server/.env` từ mẫu [server/.env.example](server/.env.example):
+
+```powershell
+Copy-Item .env.example .env
+```
+
+Tạo một chuỗi ngẫu nhiên cho `JWT_SECRET`:
+
+```sh
+node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+```
+
+Mở `server/.env` và cập nhật:
+- `DB_PASSWORD`: mật khẩu MySQL local của máy.
+- `JWT_SECRET`: dán chuỗi ngẫu nhiên vừa tạo.
+- `GOOGLE_CLIENT_ID` *(tùy chọn)*: Web Client ID nếu bật đăng nhập bằng Google.
+
+Khởi chạy server ở chế độ phát triển (lắng nghe tại `http://localhost:3000`):
+
+```sh
+npm run dev
+```
+
+Chạy bộ kiểm thử API (Node test runner):
+
+```sh
+npm test
+```
+
+### Các REST API đã triển khai (`server/`)
+
+| Method & Endpoint | Quyền | Mô tả |
+| --- | --- | --- |
+| `GET /api/health` | Công khai | Kiểm tra trạng thái hoạt động của API. |
+| `POST /api/auth/register` | Khách | Đăng ký tài khoản `member` mới (hash mật khẩu bằng bcrypt). |
+| `POST /api/auth/login` | Khách | Đăng nhập bằng email/mật khẩu, trả về JWT và thông tin tài khoản. |
+| `POST /api/auth/google` | Khách | Xác thực Google ID token (`credential`), tự tạo `member` mới hoặc giữ vai trò sẵn có. |
+| `POST /api/auth/logout` | Công khai | Đăng xuất phiên làm việc. |
+| `GET /api/auth/me` | Đã đăng nhập | Lấy thông tin người dùng hiện tại từ Bearer JWT. |
+| `GET /api/books` | Công khai | Tìm theo tên/tác giả/ISBN (`search`), lọc `category_id`, `availability` (`available`/`out`) và sắp xếp (`sort`). |
+| `GET /api/books/:id` | Công khai / Tùy chọn JWT | Chi tiết đầu sách, số bản còn, điểm trung bình, đánh giá hiển thị; kèm bản sao cho thủ thư/admin hoặc ngữ cảnh mượn trả cho bạn đọc. |
+| `GET /api/categories` | Công khai | Danh sách thể loại và số đầu sách thuộc từng thể loại. |
+| `GET /api/authors` | Công khai | Danh sách tác giả và số đầu sách. |
+
 ## Chạy giao diện React
 
-Cài Node.js và npm. Từ thư mục gốc của repo, chạy:
+Từ thư mục gốc của repo, cài đặt các gói cho frontend:
 
 ```sh
 cd client
 npm ci
+```
+
+Tạo file `client/.env` từ mẫu [client/.env.example](client/.env.example) để chọn chế độ chạy:
+
+- **Chế độ kết nối Backend thật (`VITE_USE_MOCK_API=false`):** Frontend gọi API tại `VITE_API_BASE_URL` (mặc định `http://localhost:3000/api`; Vite proxy `/api` cũng đã được cấu hình sẵn trong [client/vite.config.js](client/vite.config.js)).
+- **Chế độ xem trước UI độc lập (`VITE_USE_MOCK_API=true`):** Frontend dùng bộ giả lập REST API cục bộ qua `localStorage` để thử đầy đủ mọi màn hình mà không cần chạy backend, kèm thanh **Chuyển nhanh vai trò** (`Khách | Bạn đọc | Thủ thư | Admin`) và nút **Reset mẫu** ở đầu trang.
+
+Khởi chạy giao diện:
+
+```sh
 npm run dev
 ```
 
-Mở địa chỉ Vite hiển thị trong terminal. Component đầu tiên nằm tại `client/src/App.jsx`. Khung giao diện hiện chạy độc lập với MySQL.
+Mở địa chỉ Vite hiển thị trong terminal (mặc định `http://localhost:5173`). Lưu ý: mỗi lần thay đổi file `.env` ở `client/` hoặc `server/`, cần khởi động lại `npm run dev` để nạp cấu hình mới.
+
+## Cấu hình đăng nhập bằng Google (tùy chọn)
+
+Tính năng sử dụng **Google Identity Services (ID Token)** và xác minh phía server bằng `google-auth-library` mà không cần chỉnh sửa bảng `users` trong MySQL:
+
+1. Truy cập [Google Cloud Console — Credentials](https://console.cloud.google.com/apis/credentials), tạo **OAuth 2.0 Client ID** loại **Web application**.
+2. Trong mục **Authorized JavaScript origins**, thêm đúng origin đang chạy frontend (ví dụ `http://localhost:5173` hoặc `http://127.0.0.1:5173`).
+3. Sao chép **Client ID** vừa tạo và điền cùng một giá trị vào:
+   - `GOOGLE_CLIENT_ID` trong `server/.env`
+   - `VITE_GOOGLE_CLIENT_ID` trong `client/.env`
+4. Khởi động lại cả `server/` và `client/` (`npm run dev`), sau đó tải lại trang `/login` hoặc `/register` để sử dụng nút **Tiếp tục với Google**.
