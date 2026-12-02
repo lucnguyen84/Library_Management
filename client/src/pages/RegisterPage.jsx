@@ -12,9 +12,10 @@ import {
 } from '../utils/validators'
 import FormField from '../components/ui/FormField'
 import Button from '../components/ui/Button'
+import GoogleSignInButton from '../components/auth/GoogleSignInButton'
 
 export default function RegisterPage() {
-  const { register } = useAuth()
+  const { register, loginWithGoogle } = useAuth()
   const toast = useToast()
   const navigate = useNavigate()
 
@@ -59,6 +60,20 @@ export default function RegisterPage() {
       navigate('/', { replace: true })
     } catch (err) {
       setFormError(err.message || 'Không thể đăng ký tài khoản.')
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  const handleGoogleCredential = async (credential) => {
+    setFormError('')
+    setSubmitting(true)
+    try {
+      const signedIn = await loginWithGoogle(credential)
+      toast.success(`Đăng nhập Google thành công, chào ${signedIn.full_name}!`)
+      navigate('/', { replace: true })
+    } catch (err) {
+      setFormError(err.message || 'Đăng nhập bằng Google không thành công.')
     } finally {
       setSubmitting(false)
     }
@@ -154,6 +169,12 @@ export default function RegisterPage() {
             {submitting ? 'Đang tạo tài khoản...' : 'Tạo tài khoản bạn đọc'}
           </Button>
         </form>
+
+        <div className="auth-divider">
+          <span>Hoặc</span>
+        </div>
+
+        <GoogleSignInButton onCredential={handleGoogleCredential} disabled={submitting} />
 
         <p className="text-sm text-muted" style={{ marginTop: 'var(--space-5)', textAlign: 'center' }}>
           Đã có tài khoản?{' '}

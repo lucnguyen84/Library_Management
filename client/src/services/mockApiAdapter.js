@@ -554,6 +554,38 @@ export async function handleMockRequest({ method, path, body, token }) {
     }
   }
 
+  if (method === 'POST' && pathname === '/auth/google') {
+    const credential = typeof body?.credential === 'string' ? body.credential.trim() : ''
+    if (!credential) {
+      throw new ApiError('Thiếu mã xác thực từ Google.', 400)
+    }
+    const demoGoogleEmail = 'google.reader@library.local'
+    let user = db.users.find((u) => u.email.toLowerCase() === demoGoogleEmail)
+    if (!user) {
+      const now = new Date().toISOString()
+      user = {
+        id: db.nextId.users++,
+        full_name: 'Bạn đọc Google',
+        email: demoGoogleEmail,
+        password_plain_demo: 'google-oauth-demo',
+        phone: '',
+        role: 'member',
+        status: 'active',
+        created_at: now,
+        updated_at: now,
+      }
+      db.users.push(user)
+      saveDb(db)
+    }
+    if (user.status !== 'active') {
+      throw new ApiError('Tài khoản này đang bị khóa. Vui lòng liên hệ quản trị viên.', 403)
+    }
+    return {
+      token: `mock-token-${user.id}`,
+      user: sanitizeUser(user),
+    }
+  }
+
   if (method === 'POST' && pathname === '/auth/logout') {
     return { ok: true }
   }

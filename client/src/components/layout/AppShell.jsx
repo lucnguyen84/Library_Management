@@ -349,7 +349,6 @@ export default function AppShell() {
           <span>
             <strong>Hệ thống Quản lý Thư viện</strong> — Tra cứu sách, mượn trả theo mã vạch và kiểm duyệt đánh giá.
           </span>
-          <span className="text-xs text-muted">ReactJS · React Router · Mock Preview Ready</span>
         </div>
       </footer>
     </div>

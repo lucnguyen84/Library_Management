@@ -8,6 +8,7 @@ import { validateEmail, validateRequired, hasErrors } from '../utils/validators'
 import FormField from '../components/ui/FormField'
 import Button from '../components/ui/Button'
 import Badge from '../components/ui/Badge'
+import GoogleSignInButton from '../components/auth/GoogleSignInButton'
 
 const DEMO_ACCOUNTS = [
   {
@@ -45,7 +46,7 @@ const DEMO_ACCOUNTS = [
 ]
 
 export default function LoginPage() {
-  const { login } = useAuth()
+  const { login, loginWithGoogle } = useAuth()
   const toast = useToast()
   const navigate = useNavigate()
   const location = useLocation()
@@ -56,6 +57,18 @@ export default function LoginPage() {
   const [fieldErrors, setFieldErrors] = useState({})
   const [formError, setFormError] = useState('')
   const [submitting, setSubmitting] = useState(false)
+
+  const navigateByRole = (signedIn) => {
+    if (redirectTo && redirectTo !== '/login' && redirectTo !== '/register') {
+      navigate(redirectTo, { replace: true })
+    } else if (signedIn.role === 'librarian') {
+      navigate('/librarian/borrows', { replace: true })
+    } else if (signedIn.role === 'admin') {
+      navigate('/admin/users', { replace: true })
+    } else {
+      navigate('/', { replace: true })
+    }
+  }
 
   const handleSubmit = async (e) => {
     e.preventDefault()
@@ -71,17 +84,23 @@ export default function LoginPage() {
     try {
       const signedIn = await login({ email: email.trim(), password })
       toast.success(`Chào mừng quay lại, ${signedIn.full_name}!`)
-      if (redirectTo && redirectTo !== '/login' && redirectTo !== '/register') {
-        navigate(redirectTo, { replace: true })
-      } else if (signedIn.role === 'librarian') {
-        navigate('/librarian/borrows', { replace: true })
-      } else if (signedIn.role === 'admin') {
-        navigate('/admin/users', { replace: true })
-      } else {
-        navigate('/', { replace: true })
-      }
+      navigateByRole(signedIn)
     } catch (err) {
       setFormError(err.message || 'Đăng nhập không thành công.')
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  const handleGoogleCredential = async (credential) => {
+    setFormError('')
+    setSubmitting(true)
+    try {
+      const signedIn = await loginWithGoogle(credential)
+      toast.success(`Đăng nhập Google thành công, chào ${signedIn.full_name}!`)
+      navigateByRole(signedIn)
+    } catch (err) {
+      setFormError(err.message || 'Đăng nhập bằng Google không thành công.')
     } finally {
       setSubmitting(false)
     }
@@ -142,6 +161,12 @@ export default function LoginPage() {
             {submitting ? 'Đang đăng nhập...' : 'Đăng nhập'}
           </Button>
         </form>
+
+        <div className="auth-divider">
+          <span>Hoặc</span>
+        </div>
+
+        <GoogleSignInButton onCredential={handleGoogleCredential} disabled={submitting} />
 
         <p className="text-sm text-muted" style={{ marginTop: 'var(--space-5)', textAlign: 'center' }}>
           Chưa có tài khoản bạn đọc?{' '}

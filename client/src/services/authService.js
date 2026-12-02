@@ -7,6 +7,9 @@ export const authService = {
   login(payload) {
     return apiRequest('/auth/login', { method: 'POST', body: payload })
   },
+  loginWithGoogle(credential) {
+    return apiRequest('/auth/google', { method: 'POST', body: { credential } })
+  },
   logout() {
     return apiRequest('/auth/logout', { method: 'POST' })
   },

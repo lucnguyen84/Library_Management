@@ -44,6 +44,13 @@ export function AuthProvider({ children }) {
     return data.user
   }, [])
 
+  const loginWithGoogle = useCallback(async (credential) => {
+    const data = await authService.loginWithGoogle(credential)
+    setStoredToken(data.token)
+    setUser(data.user)
+    return data.user
+  }, [])
+
   const register = useCallback(async (payload) => {
     const data = await authService.register(payload)
     setStoredToken(data.token)
@@ -97,6 +104,7 @@ export function AuthProvider({ children }) {
         switchingRole,
         isAuthenticated: Boolean(user),
         login,
+        loginWithGoogle,
         register,
         logout,
         updateUser,

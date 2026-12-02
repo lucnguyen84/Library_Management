@@ -64,9 +64,12 @@ export async function apiRequest(path, { method = 'GET', params, body } = {}) {
       headers,
       body: body !== undefined ? JSON.stringify(body) : undefined,
     })
-  } catch {
+  } catch (err) {
+    if (import.meta.env.DEV) {
+      console.error('[API]', method, `${API_BASE_URL}${fullPath}`, err)
+    }
     throw new ApiError(
-      'Không thể kết nối đến máy chủ API. Vui lòng kiểm tra backend hoặc bật chế độ demo cục bộ.',
+      `Không thể kết nối đến máy chủ API (${API_BASE_URL}). Vui lòng kiểm tra backend đang chạy và cấu hình CORS.`,
       0
     )
   }
