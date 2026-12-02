@@ -10,6 +10,7 @@ import { createCatalogController } from './controllers/catalogController.js'
 import { createAuthenticate, createOptionalAuthenticate } from './middlewares/authMiddleware.js'
 import { errorHandler, notFoundHandler } from './middlewares/errorMiddleware.js'
 import { createAuthRouter } from './routes/authRoutes.js'
+import { createLibraryReadRouter } from './routes/libraryReadRoutes.js'
 import {
   createAuthorRouter,
   createBookRouter,
@@ -79,6 +80,8 @@ export function createApp({
   app.use('/api/books', createBookRouter({ catalogController, optionalAuthenticate }))
   app.use('/api/categories', createCategoryRouter({ catalogController }))
   app.use('/api/authors', createAuthorRouter({ catalogController }))
+
+  app.use('/api', createLibraryReadRouter(authenticate))
 
   app.use(notFoundHandler)
   app.use(errorHandler)

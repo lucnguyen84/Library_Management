@@ -62,14 +62,15 @@ SOURCE database/seed.sql
 SELECT title FROM books ORDER BY title;
 ```
 
-Trên database mới, kết quả gồm 7 bảng và hai đầu sách **Dế Mèn phiêu lưu ký**, **Lược sử thời gian**. Seed cũng có ba bản sao, một phiếu đã trả và một đánh giá. Hai tài khoản bạn đọc và thủ thư ở trạng thái khóa để minh họa lịch sử.
+Trên database mới, seed nạp **8 đầu sách**, **15 bản sao**, ba tài khoản demo và dữ liệu mượn trả gồm phiếu chờ, phiếu quá hạn, phiếu đã trả cùng một đánh giá. Máy đã nạp seed cũ có thể chạy lại để bổ sung danh mục. Sách và mã vạch sẵn có được giữ lại.
 
-**Admin demo local** có email `admin@demo.invalid` và mặc định bị khóa. Để tạo admin hoạt động, tự tạo hash bcrypt cho mật khẩu riêng, gán hash cho biến MySQL `@demo_admin_hash` trong cùng phiên trước lần nạp seed đầu tiên. Nếu admin đã tồn tại, seed giữ nguyên mật khẩu và trạng thái. Để kích hoạt tài khoản mẫu đã khóa, đặt biến trên rồi chạy:
+| Tài khoản demo | Vai trò | Biến MySQL để đặt hash bcrypt |
+| --- | --- | --- |
+| `reader@demo.invalid` | Bạn đọc | `@demo_reader_hash` |
+| `staff@demo.invalid` | Thủ thư | `@demo_staff_hash` |
+| `admin@demo.invalid` | Admin | `@demo_admin_hash` |
 
-```sql
-UPDATE users SET password_hash = @demo_admin_hash, status = 'active'
-WHERE email = 'admin@demo.invalid' AND role = 'admin' AND @demo_admin_hash IS NOT NULL;
-```
+Các tài khoản demo mặc định bị khóa trên database mới. Để thử đăng nhập, tạo hash bcrypt từ mật khẩu riêng cho từng vai trò, gán vào biến tương ứng trong cùng phiên MySQL rồi chạy lại `SOURCE database/seed.sql`. Nếu không gán biến, seed giữ cấu hình đăng nhập của tài khoản đã có.
 
 Lệnh `SOURCE` chạy bên trong MySQL CLI. [Hướng dẫn chạy file SQL của MySQL](https://dev.mysql.com/doc/refman/8.4/en/batch-mode.html)
 

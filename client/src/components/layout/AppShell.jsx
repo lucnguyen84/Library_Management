@@ -57,6 +57,7 @@ export default function AppShell() {
   const toast = useToast()
   const navigate = useNavigate()
   const location = useLocation()
+  const isAuthPage = /^\/(login|register)\/*$/i.test(location.pathname)
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
 
   const currentRoleKey = user?.role || 'guest'
@@ -143,8 +144,7 @@ export default function AppShell() {
       )
 
       // Nếu trang hiện tại không thuộc quyền của vai trò mới (hoặc đang ở trang login/register), điều hướng sang màn hình chính của vai trò đó
-      const onAuthPage = location.pathname === '/login' || location.pathname === '/register'
-      if (onAuthPage || !isPathAllowedForRole(location.pathname, targetRole)) {
+      if (isAuthPage || !isPathAllowedForRole(location.pathname, targetRole)) {
         navigate(meta?.home || '/', { replace: true })
       }
     } catch (err) {
@@ -233,20 +233,6 @@ export default function AppShell() {
             </span>
           </Link>
 
-          <nav className="desktop-nav" aria-label="Điều hướng chính">
-            {navItems.map((item) => (
-              <NavLink
-                key={item.to}
-                to={item.to}
-                end={item.end}
-                className={({ isActive }) => `nav-link ${isActive ? 'nav-link--active' : ''}`}
-              >
-                {item.icon}
-                <span>{item.label}</span>
-              </NavLink>
-            ))}
-          </nav>
-
           <div className="topbar__actions">
             {isAuthenticated ? (
               <>
@@ -273,19 +259,21 @@ export default function AppShell() {
               </>
             )}
 
-            <button
-              type="button"
-              className="mobile-menu-btn"
-              aria-label={mobileMenuOpen ? 'Đóng menu điều hướng' : 'Mở menu điều hướng'}
-              aria-expanded={mobileMenuOpen}
-              onClick={() => setMobileMenuOpen((v) => !v)}
-            >
-              {mobileMenuOpen ? <X size={20} aria-hidden="true" /> : <List size={20} aria-hidden="true" />}
-            </button>
+            {!isAuthPage && (
+              <button
+                type="button"
+                className="mobile-menu-btn"
+                aria-label={mobileMenuOpen ? 'Đóng menu điều hướng' : 'Mở menu điều hướng'}
+                aria-expanded={mobileMenuOpen}
+                onClick={() => setMobileMenuOpen((v) => !v)}
+              >
+                {mobileMenuOpen ? <X size={20} aria-hidden="true" /> : <List size={20} aria-hidden="true" />}
+              </button>
+            )}
           </div>
         </div>
 
-        {mobileMenuOpen ? (
+        {!isAuthPage && mobileMenuOpen ? (
           <nav className="mobile-drawer" aria-label="Điều hướng di động">
             <div className="mobile-drawer__links">
               {navItems.map((item) => (
@@ -340,9 +328,29 @@ export default function AppShell() {
         ) : null}
       </header>
 
-      <main id="main-content" className="main-content">
-        <Outlet />
-      </main>
+      <div className="app-body">
+        {!isAuthPage && (
+          <aside className="app-sidebar">
+            <nav className="desktop-nav" aria-label="Điều hướng chính">
+              {navItems.map((item) => (
+                <NavLink
+                  key={item.to}
+                  to={item.to}
+                  end={item.end}
+                  className={({ isActive }) => `nav-link ${isActive ? 'nav-link--active' : ''}`}
+                >
+                  {item.icon}
+                  <span>{item.label}</span>
+                </NavLink>
+              ))}
+            </nav>
+          </aside>
+        )}
+
+        <main id="main-content" className="main-content">
+          <Outlet />
+        </main>
+      </div>
 
       <footer className="app-footer">
         <div className="app-footer__inner">
