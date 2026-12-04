@@ -1,49 +1,12 @@
 import React, { useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { SignIn, WarningCircle, Key } from '@phosphor-icons/react'
+import { SignIn, WarningCircle } from '@phosphor-icons/react'
 import { useAuth } from '../context/AuthContext'
 import { useToast } from '../context/ToastContext'
-import { USE_MOCK_API } from '../services/apiClient'
 import { validateEmail, validateRequired, hasErrors } from '../utils/validators'
 import FormField from '../components/ui/FormField'
 import Button from '../components/ui/Button'
-import Badge from '../components/ui/Badge'
 import GoogleSignInButton from '../components/auth/GoogleSignInButton'
-
-const DEMO_ACCOUNTS = [
-  {
-    label: 'Bạn đọc (Nguyễn Minh Anh)',
-    role: 'Bạn đọc',
-    tone: 'neutral',
-    email: 'member@library.local',
-    pass: 'Member123!',
-    note: 'Có sách đã trả (viết được đánh giá) + 1 phiếu chờ duyệt',
-  },
-  {
-    label: 'Bạn đọc có sách quá hạn (Trần Hoàng Nam)',
-    role: 'Bạn đọc',
-    tone: 'danger',
-    email: 'member2@library.local',
-    pass: 'Member123!',
-    note: 'Minh họa chặn mượn mới khi đang quá hạn',
-  },
-  {
-    label: 'Thủ thư (Lê Thu Hà)',
-    role: 'Thủ thư',
-    tone: 'info',
-    email: 'librarian@library.local',
-    pass: 'Librarian123!',
-    note: 'Quản lý kho, mã vạch, duyệt mượn trả, kiểm duyệt',
-  },
-  {
-    label: 'Quản trị viên (Phạm Quốc Bảo)',
-    role: 'Admin',
-    tone: 'warning',
-    email: 'admin@library.local',
-    pass: 'Admin123!',
-    note: 'Quản lý tài khoản, phân quyền, thống kê toàn hệ thống',
-  },
-]
 
 export default function LoginPage() {
   const { login, loginWithGoogle } = useAuth()
@@ -104,13 +67,6 @@ export default function LoginPage() {
     } finally {
       setSubmitting(false)
     }
-  }
-
-  const fillDemo = (acc) => {
-    setEmail(acc.email)
-    setPassword(acc.pass)
-    setFieldErrors({})
-    setFormError('')
   }
 
   return (
@@ -175,25 +131,6 @@ export default function LoginPage() {
           </Link>
         </p>
 
-        {USE_MOCK_API ? (
-          <div className="demo-accounts">
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontWeight: 600, fontSize: '0.84rem' }}>
-              <Key size={16} aria-hidden="true" />
-              <span>Tài khoản mẫu (nhấn để điền nhanh theo vai trò)</span>
-            </div>
-            <div className="demo-accounts__list">
-              {DEMO_ACCOUNTS.map((acc) => (
-                <button key={acc.email} type="button" className="demo-account-btn" onClick={() => fillDemo(acc)}>
-                  <div>
-                    <div style={{ fontWeight: 600 }}>{acc.label}</div>
-                    <div className="text-xs text-muted">{acc.note}</div>
-                  </div>
-                  <Badge tone={acc.tone}>{acc.role}</Badge>
-                </button>
-              ))}
-            </div>
-          </div>
-        ) : null}
       </div>
     </div>
   )

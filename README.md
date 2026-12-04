@@ -2,7 +2,7 @@
 
 Ứng dụng giúp bạn đọc tìm sách, gửi yêu cầu mượn và theo dõi hạn trả. Thủ thư quản lý từng cuốn theo mã vạch, từ lúc nhập kho đến lúc giao và nhận lại sách. Quản trị viên phụ trách tài khoản và quyền truy cập.
 
-**Trạng thái dự án:** Thư mục `client/` đã hoàn thiện toàn bộ giao diện React + Vite + React Router (hỗ trợ cả chế độ kết nối REST API thật và chế độ xem trước dữ liệu mẫu kèm thanh chuyển nhanh vai trò). Thư mục `server/` đã triển khai API Node.js + Express + MySQL cho xác thực người dùng (đăng ký, đăng nhập, đăng nhập bằng Google, phiên JWT) và tra cứu danh mục/chi tiết sách. Thư mục `database/` chứa script tạo bảng và dữ liệu mẫu. Xem [yêu cầu dự án](MOCK_PROJECT_REQUIREMENTS.md).
+**Trạng thái dự án:** Thư mục `client/` đã hoàn thiện toàn bộ giao diện React + Vite + React Router. Thư mục `server/` đã triển khai API Node.js + Express + MySQL cho xác thực người dùng (đăng ký, đăng nhập, đăng nhập bằng Google, phiên JWT) và tra cứu danh mục/chi tiết sách. Thư mục `database/` chứa script tạo bảng và dữ liệu mẫu. Xem [yêu cầu dự án](MOCK_PROJECT_REQUIREMENTS.md).
 
 ## Màn hình và quyền sử dụng
 
@@ -136,11 +136,7 @@ cd client
 npm ci
 ```
 
-Tạo file `client/.env` từ mẫu [client/.env.example](client/.env.example) để chọn chế độ chạy:
-
-- **Chế độ kết nối Backend thật (`VITE_USE_MOCK_API=false`):** Frontend gọi API tại `VITE_API_BASE_URL` (mặc định `http://localhost:3000/api`; Vite proxy `/api` cũng đã được cấu hình sẵn trong [client/vite.config.js](client/vite.config.js)).
-- **Chế độ xem trước UI độc lập (`VITE_USE_MOCK_API=true`):** Frontend dùng bộ giả lập REST API cục bộ qua `localStorage` để thử đầy đủ mọi màn hình mà không cần chạy backend, kèm thanh **Chuyển nhanh vai trò** (`Khách | Bạn đọc | Thủ thư | Admin`) và nút **Reset mẫu** ở đầu trang.
-
+Tạo file `client/.env` từ [client/.env.example](client/.env.example). Frontend lấy dữ liệu qua API Node.js. Đặt `VITE_API_BASE_URL=/api` để dùng proxy Vite, hoặc điền URL API của backend. Khởi động MySQL và backend trước khi mở giao diện.
 Khởi chạy giao diện:
 
 ```sh
