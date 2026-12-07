@@ -13,7 +13,6 @@ export default function LoginPage() {
   const toast = useToast()
   const navigate = useNavigate()
   const location = useLocation()
-  const redirectTo = location.state?.from || '/'
 
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -22,6 +21,7 @@ export default function LoginPage() {
   const [submitting, setSubmitting] = useState(false)
 
   const navigateByRole = (signedIn) => {
+    const redirectTo = signedIn.role === 'member' ? '/' : location.state?.from || '/'
     if (redirectTo && redirectTo !== '/login' && redirectTo !== '/register') {
       navigate(redirectTo, { replace: true })
     } else if (signedIn.role === 'librarian') {
@@ -72,12 +72,10 @@ export default function LoginPage() {
   return (
     <div className="auth-layout">
       <div className="card card--padded">
-        <div style={{ marginBottom: 'var(--space-5)' }}>
+        <div style={{ marginBottom: 'var(--space-5)', textAlign: 'center' }}>
           <div className="page-header__eyebrow">Tài khoản thư viện</div>
           <h1>Đăng nhập</h1>
-          <p className="text-sm text-muted" style={{ marginTop: '0.35rem' }}>
-            Sử dụng tài khoản bạn đọc, thủ thư hoặc quản trị viên để tiếp tục.
-          </p>
+          
         </div>
 
         {formError ? (
@@ -125,7 +123,7 @@ export default function LoginPage() {
         <GoogleSignInButton onCredential={handleGoogleCredential} disabled={submitting} />
 
         <p className="text-sm text-muted" style={{ marginTop: 'var(--space-5)', textAlign: 'center' }}>
-          Chưa có tài khoản bạn đọc?{' '}
+          Chưa có tài khoản?{' '}
           <Link to="/register" style={{ fontWeight: 600 }}>
             Đăng ký ngay
           </Link>

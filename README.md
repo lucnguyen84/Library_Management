@@ -117,7 +117,7 @@ npm test
 | Method & Endpoint | Quyền | Mô tả |
 | --- | --- | --- |
 | `GET /api/health` | Công khai | Kiểm tra trạng thái hoạt động của API. |
-| `POST /api/auth/register` | Khách | Đăng ký tài khoản `member` mới (hash mật khẩu bằng bcrypt). |
+| `POST /api/auth/register` | Khách | Gửi OTP đăng ký và trả về phiên chờ xác thực. |
 | `POST /api/auth/login` | Khách | Đăng nhập bằng email/mật khẩu, trả về JWT và thông tin tài khoản. |
 | `POST /api/auth/google` | Khách | Xác thực Google ID token (`credential`), tự tạo `member` mới hoặc giữ vai trò sẵn có. |
 | `POST /api/auth/logout` | Công khai | Đăng xuất phiên làm việc. |
@@ -126,6 +126,14 @@ npm test
 | `GET /api/books/:id` | Công khai / Tùy chọn JWT | Chi tiết đầu sách, số bản còn, điểm trung bình, đánh giá hiển thị; kèm bản sao cho thủ thư/admin hoặc ngữ cảnh mượn trả cho bạn đọc. |
 | `GET /api/categories` | Công khai | Danh sách thể loại và số đầu sách thuộc từng thể loại. |
 | `GET /api/authors` | Công khai | Danh sách tác giả và số đầu sách. |
+
+### Xác thực email khi đăng ký
+
+Trong `server/.env`, đặt `GMAIL_USER` là địa chỉ Gmail gửi thư và `GMAIL_APP_PASSWORD` là mật khẩu ứng dụng của tài khoản đó. Khởi động lại backend sau khi cấu hình.
+
+`POST /api/auth/register` gửi mã 6 số và trả về mã phiên xác thực. Người dùng có 3 phút để nhập OTP. Khi hết hạn, nút **Gửi lại mã** tạo phiên mới. API chỉ ghi vào bảng `users` khi `POST /api/auth/register/verify` xác thực thành công. Nút **Thoát** hủy phiên qua `POST /api/auth/register/cancel`.
+
+Backend hiện chạy một tiến trình và giữ yêu cầu chờ trong RAM. Khởi động lại backend sẽ xóa các yêu cầu này. Nếu triển khai nhiều tiến trình, cần dùng kho dùng chung có thời hạn như Redis hoặc một bảng MySQL cho yêu cầu chờ.
 
 ## Chạy giao diện React
 

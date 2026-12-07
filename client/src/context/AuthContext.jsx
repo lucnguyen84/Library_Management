@@ -44,8 +44,8 @@ export function AuthProvider({ children }) {
     return data.user
   }, [])
 
-  const register = useCallback(async (payload) => {
-    const data = await authService.register(payload)
+  const verifyRegistration = useCallback(async (payload) => {
+    const data = await authService.verifyRegistration(payload)
     setStoredToken(data.token)
     setUser(data.user)
     return data.user
@@ -73,7 +73,7 @@ export function AuthProvider({ children }) {
         isAuthenticated: Boolean(user),
         login,
         loginWithGoogle,
-        register,
+        verifyRegistration,
         logout,
         updateUser,
         refreshSession: hydrateSession,

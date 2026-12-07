@@ -61,6 +61,8 @@ describe('Auth API (/api/auth)', () => {
   let server
   let baseUrl
   let userModel
+  let deliveredCode
+  let clock
 
   beforeEach(async () => {
     const lockedHash = await bcrypt.hash('LockedPass1!', 10)
@@ -106,7 +108,10 @@ describe('Auth API (/api/auth)', () => {
       'token-locked-user': { email: 'locked@example.com', full_name: 'Locked Member' },
     }
 
+    clock = Date.now()
     const app = createApp({
+      now: () => clock,
+      sendEmail: async (_email, code) => { deliveredCode = code },
       userModel,
       jwtSecret: TEST_JWT_SECRET,
       jwtExpiresIn: '1h',
@@ -125,6 +130,42 @@ describe('Auth API (/api/auth)', () => {
     baseUrl = `http://127.0.0.1:${port}`
   })
 
+  async function registerVerified(options) {
+    const issued = await requestJson(baseUrl, '/api/auth/register', options)
+    assert.equal(issued.status, 202)
+    assert.match(deliveredCode, /^\d{6}$/)
+    assert.equal(issued.data.token, undefined)
+    assert.equal(await userModel.findByEmail(options.body.email.trim()), null)
+    assert.equal(issued.data.expiresAt, clock + 180000)
+    return requestJson(baseUrl, '/api/auth/register/verify', {
+      method: 'POST', body: { challengeId: issued.data.challengeId, code: deliveredCode },
+    })
+  }
+
+  it('expires, reissues, and cancels pending registrations without creating users', async () => {
+    const options = { method: 'POST', body: { email: 'otp@example.com', full_name: 'Reader', password: 'Secret123' } }
+    const begin = () => requestJson(baseUrl, '/api/auth/register', options)
+    const verify = (challengeId, code) => requestJson(baseUrl, '/api/auth/register/verify', {
+      method: 'POST', body: { challengeId, code },
+    })
+    const first = await begin()
+    const firstId = first.data.challengeId
+    const wrong = deliveredCode === '000000' ? '000001' : '000000'
+    assert.equal((await verify(firstId, wrong)).status, 400)
+    assert.equal((await begin()).status, 429)
+    clock += 180000
+    assert.equal((await verify(firstId, deliveredCode)).status, 410)
+    const next = await begin()
+    assert.equal(next.status, 202)
+    const cancelled = await fetch(baseUrl + '/api/auth/register/cancel', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ challengeId: next.data.challengeId }),
+    })
+    assert.equal(cancelled.status, 204)
+    assert.equal((await verify(next.data.challengeId, deliveredCode)).status, 410)
+    assert.equal(await userModel.findByEmail(options.body.email), null)
+  })
+
   afterEach(async () => {
     if (server) {
       await new Promise((resolve) => server.close(resolve))
@@ -132,7 +173,7 @@ describe('Auth API (/api/auth)', () => {
   })
 
   it('POST /api/auth/register creates member with hashed password and ignores injected role', async () => {
-    const { status, data } = await requestJson(baseUrl, '/api/auth/register', {
+    const { status, data } = await registerVerified({
       method: 'POST',
       body: {
         full_name: '  Nguyễn Văn A  ',
@@ -160,8 +201,27 @@ describe('Auth API (/api/auth)', () => {
     assert.equal(await bcrypt.compare('Password123', stored.password_hash), true)
   })
 
+  it('Google and password login reuse the same OTP-registered member', async () => {
+    const credentials = { email: 'NewGoogle@Example.com', password: 'Secret123' }
+    const registered = await registerVerified({
+      method: 'POST', body: { ...credentials, full_name: 'Library Reader' },
+    })
+    assert.equal(registered.status, 201)
+    const google = await requestJson(baseUrl, '/api/auth/google', {
+      method: 'POST', body: { credential: 'token-new-user' },
+    })
+    const password = await requestJson(baseUrl, '/api/auth/login', {
+      method: 'POST', body: credentials,
+    })
+    for (const response of [google, password]) {
+      assert.equal(response.status, 200)
+      assert.equal(response.data.user.id, registered.data.user.id)
+    }
+    assert.equal(userModel.rows.filter(row => row.email === registered.data.user.email).length, 1)
+  })
+
   it('POST /api/auth/register rejects duplicate email (case-insensitive) with 409', async () => {
-    await requestJson(baseUrl, '/api/auth/register', {
+    await registerVerified({
       method: 'POST',
       body: {
         full_name: 'User One',
@@ -203,7 +263,7 @@ describe('Auth API (/api/auth)', () => {
   })
 
   it('POST /api/auth/login succeeds with valid credentials and omits password_hash', async () => {
-    await requestJson(baseUrl, '/api/auth/register', {
+    await registerVerified({
       method: 'POST',
       body: {
         full_name: 'Reader Login',
@@ -227,7 +287,7 @@ describe('Auth API (/api/auth)', () => {
   })
 
   it('POST /api/auth/login rejects wrong password, missing user, and placeholder hash with 401', async () => {
-    await requestJson(baseUrl, '/api/auth/register', {
+    await registerVerified({
       method: 'POST',
       body: {
         full_name: 'Reader Test',
@@ -279,7 +339,7 @@ describe('Auth API (/api/auth)', () => {
     })
     assert.equal(badToken.status, 401)
 
-    const reg = await requestJson(baseUrl, '/api/auth/register', {
+    const reg = await registerVerified({
       method: 'POST',
       body: {
         full_name: 'Active User',
