@@ -144,10 +144,7 @@ export default function UserManagementPage() {
         <div>
           <div className="page-header__eyebrow">Quản trị hệ thống</div>
           <h1>Quản lý tài khoản và phân quyền</h1>
-          <p className="page-header__desc">
-            Tạo tài khoản thủ thư, điều chỉnh vai trò hoặc khóa/mở tài khoản. Hệ thống tự động chặn thao tác tự khóa
-            hoặc tự hạ quyền của chính quản trị viên đang đăng nhập.
-          </p>
+          
         </div>
         <Button variant="primary" onClick={openCreateModal}>
           <UserPlus size={16} aria-hidden="true" />

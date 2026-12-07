@@ -7,18 +7,23 @@ import { signAccessToken } from '../utils/jwt.js'
 import { createGoogleTokenVerifier } from '../utils/googleAuth.js'
 import { validateLoginInput, validateRegisterInput } from '../utils/validators.js'
 
+import { createRegistrationOtp, sendRegistrationEmail } from './registrationOtp.js'
+
 const BCRYPT_SALT_ROUNDS = 10
 
 /**
  * Creates the authentication service handling registration, login, and session lookup.
  */
 export function createAuthService({
+  sendEmail = sendRegistrationEmail,
+  now,
   userModel = defaultUserModel,
   jwtSecret = env.JWT_SECRET,
   jwtExpiresIn = env.JWT_EXPIRES_IN,
   googleClientId = env.GOOGLE_CLIENT_ID,
   verifyGoogleToken = createGoogleTokenVerifier(googleClientId),
 } = {}) {
+  const otp = createRegistrationOtp(sendEmail, now)
   return {
     async register(payload) {
       const { value, errors } = validateRegisterInput(payload)
@@ -33,14 +38,18 @@ export function createAuthService({
 
       const password_hash = await bcrypt.hash(value.password, BCRYPT_SALT_ROUNDS)
 
+      return otp.issue({ full_name: value.full_name, email: value.email, phone: value.phone, password_hash })
+    },
+
+    cancelRegistration(payload) {
+      otp.cancel(payload?.challengeId)
+    },
+
+    async verifyRegistration(payload) {
+      const member = otp.consume(payload || {})
       let created
       try {
-        created = await userModel.createMember({
-          full_name: value.full_name,
-          email: value.email,
-          password_hash,
-          phone: value.phone,
-        })
+        created = await userModel.createMember(member)
       } catch (err) {
         if (err?.code === 'ER_DUP_ENTRY') {
           throw new AppError('Email này đã được đăng ký trong hệ thống.', 409)

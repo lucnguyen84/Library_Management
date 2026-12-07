@@ -86,10 +86,7 @@ export default function CatalogPage() {
         <div>
           <div className="page-header__eyebrow">Danh mục thư viện</div>
           <h1>Tra cứu đầu sách</h1>
-          <p className="page-header__desc">
-            Tìm kiếm theo tên sách, tác giả hoặc mã ISBN; kiểm tra nhanh số bản còn sẵn và đọc đánh giá từ bạn đọc đã
-            mượn.
-          </p>
+          
         </div>
         <div className="page-header__actions">
           {user?.role === 'librarian' ? (

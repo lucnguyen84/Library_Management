@@ -6,10 +6,23 @@ export function createAuthController(authService) {
     async register(req, res, next) {
       try {
         const result = await authService.register(req.body)
-        res.status(201).json(result)
+        res.status(202).json(result)
       } catch (err) {
         next(err)
       }
+    },
+
+    async verifyRegistration(req, res, next) {
+      try {
+        res.status(201).json(await authService.verifyRegistration(req.body))
+      } catch (err) {
+        next(err)
+      }
+    },
+
+    cancelRegistration(req, res) {
+      authService.cancelRegistration(req.body)
+      res.sendStatus(204)
     },
 
     async login(req, res, next) {

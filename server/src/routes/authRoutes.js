@@ -7,6 +7,8 @@ export function createAuthRouter({ authController, authenticate }) {
   const router = Router()
 
   router.post('/register', authController.register)
+  router.post('/register/verify', authController.verifyRegistration)
+  router.post('/register/cancel', authController.cancelRegistration)
   router.post('/login', authController.login)
   router.post('/google', authController.googleLogin)
   router.post('/logout', authController.logout)

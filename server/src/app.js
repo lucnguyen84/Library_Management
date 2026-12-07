@@ -52,6 +52,8 @@ export function createApp({
   corsOrigin = env.CORS_ORIGIN,
   googleClientId = env.GOOGLE_CLIENT_ID,
   verifyGoogleToken,
+  sendEmail,
+  now,
 } = {}) {
   const app = express()
 
@@ -68,6 +70,8 @@ export function createApp({
     jwtExpiresIn,
     googleClientId,
     verifyGoogleToken,
+    sendEmail,
+    now,
   })
   const authController = createAuthController(authService)
   const authenticate = createAuthenticate({ userModel, jwtSecret })
