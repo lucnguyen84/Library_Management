@@ -4,16 +4,9 @@ import { getStoredToken, setStoredToken } from '../services/apiClient'
 
 const AuthContext = createContext(null)
 
-const DEMO_ROLE_CREDENTIALS = {
-  member: { email: 'member@library.local', password: 'Member123!' },
-  librarian: { email: 'librarian@library.local', password: 'Librarian123!' },
-  admin: { email: 'admin@library.local', password: 'Admin123!' },
-}
-
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null)
   const [loading, setLoading] = useState(true)
-  const [switchingRole, setSwitchingRole] = useState(false)
 
   const hydrateSession = useCallback(async () => {
     const token = getStoredToken()
@@ -72,43 +65,17 @@ export function AuthProvider({ children }) {
     setUser(updatedUser)
   }, [])
 
-  const switchDemoRole = useCallback(async (role) => {
-    setSwitchingRole(true)
-    try {
-      if (role === 'guest') {
-        try {
-          await authService.logout()
-        } catch {
-          // ignore
-        }
-        setStoredToken(null)
-        setUser(null)
-        return null
-      }
-      const creds = DEMO_ROLE_CREDENTIALS[role]
-      if (!creds) return null
-      const data = await authService.login(creds)
-      setStoredToken(data.token)
-      setUser(data.user)
-      return data.user
-    } finally {
-      setSwitchingRole(false)
-    }
-  }, [])
-
   return (
     <AuthContext.Provider
       value={{
         user,
         loading,
-        switchingRole,
         isAuthenticated: Boolean(user),
         login,
         loginWithGoogle,
         register,
         logout,
         updateUser,
-        switchDemoRole,
         refreshSession: hydrateSession,
       }}
     >

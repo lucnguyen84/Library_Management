@@ -14,52 +14,20 @@ import {
   UserPlus,
   List,
   X,
-  ArrowCounterClockwise,
   Archive,
-  Swatches,
 } from '@phosphor-icons/react'
 import { useAuth } from '../../context/AuthContext'
 import { useToast } from '../../context/ToastContext'
 import { ROLE_META } from '../../utils/formatters'
 import Button from '../ui/Button'
 
-const QUICK_ROLES = [
-  { key: 'guest', label: 'Khách', home: '/' },
-  { key: 'member', label: 'Bạn đọc', home: '/my-borrows' },
-  { key: 'librarian', label: 'Thủ thư', home: '/librarian/borrows' },
-  { key: 'admin', label: 'Admin', home: '/admin/users' },
-]
-
-function isPathAllowedForRole(pathname, role) {
-  if (pathname === '/' || pathname.startsWith('/books/')) return true
-  if (role === 'guest') return pathname === '/login' || pathname === '/register'
-  if (pathname === '/profile') return true
-  if (role === 'member') return pathname === '/my-borrows'
-  if (role === 'librarian') {
-    return (
-      pathname.startsWith('/librarian/') ||
-      pathname === '/statistics'
-    )
-  }
-  if (role === 'admin') {
-    return (
-      pathname === '/admin/users' ||
-      pathname === '/librarian/borrows' ||
-      pathname === '/statistics'
-    )
-  }
-  return false
-}
-
 export default function AppShell() {
-  const { user, isAuthenticated, logout, switchDemoRole, switchingRole } = useAuth()
+  const { user, isAuthenticated, logout } = useAuth()
   const toast = useToast()
   const navigate = useNavigate()
   const location = useLocation()
   const isAuthPage = /^\/(login|register)\/*$/i.test(location.pathname)
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
-
-  const currentRoleKey = user?.role || 'guest'
 
   const navItems = useMemo(() => {
     const items = [
@@ -129,39 +97,11 @@ export default function AppShell() {
     return items
   }, [user])
 
-  const handleQuickRoleSwitch = async (targetRole) => {
-    if (targetRole === currentRoleKey || switchingRole) return
-    try {
-      const nextUser = await switchDemoRole(targetRole)
-      setMobileMenuOpen(false)
-
-      const meta = QUICK_ROLES.find((r) => r.key === targetRole)
-      toast.info(
-        nextUser
-          ? `Đã chuyển sang vai trò ${meta?.label} (${nextUser.full_name}).`
-          : 'Đã chuyển sang chế độ Khách (chưa đăng nhập).'
-      )
-
-      // Nếu trang hiện tại không thuộc quyền của vai trò mới (hoặc đang ở trang login/register), điều hướng sang màn hình chính của vai trò đó
-      if (isAuthPage || !isPathAllowedForRole(location.pathname, targetRole)) {
-        navigate(meta?.home || '/', { replace: true })
-      }
-    } catch (err) {
-      toast.error(err.message || 'Không thể chuyển vai trò demo.')
-    }
-  }
-
   const handleLogout = async () => {
     await logout()
     setMobileMenuOpen(false)
     toast.info('Bạn đã đăng xuất khỏi hệ thống.')
     navigate('/')
-  }
-
-  const handleResetDemo = () => {
-    resetMockDatabase()
-    toast.success('Đã khôi phục dữ liệu mẫu ban đầu.')
-    window.location.reload()
   }
 
   return (

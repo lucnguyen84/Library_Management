@@ -1,5 +1,4 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { USE_MOCK_API } from '../../services/apiClient'
 
 const GSI_SCRIPT_SRC = 'https://accounts.google.com/gsi/client'
 let gsiScriptPromise = null
@@ -81,7 +80,7 @@ export default function GoogleSignInButton({ onCredential, disabled = false }) {
   }, [onCredential])
 
   useEffect(() => {
-    if (USE_MOCK_API || !googleClientId) return
+    if (!googleClientId) return
 
     let cancelled = false
     setScriptError('')
@@ -121,22 +120,6 @@ export default function GoogleSignInButton({ onCredential, disabled = false }) {
       cancelled = true
     }
   }, [googleClientId])
-
-  if (USE_MOCK_API) {
-    return (
-      <div className="google-btn-wrap">
-        <button
-          type="button"
-          className="google-btn"
-          disabled={disabled}
-          onClick={() => onCredential?.('mock-google-credential')}
-        >
-          <GoogleMark />
-          <span>Tiếp tục với Google (Demo)</span>
-        </button>
-      </div>
-    )
-  }
 
   if (!googleClientId) {
     return (

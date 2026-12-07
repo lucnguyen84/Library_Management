@@ -1,9 +1,4 @@
-import { handleMockRequest, resetMockDatabase } from './mockApiAdapter'
-
 export const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '/api').replace(/\/+$/, '')
-
-// Mặc định chạy chế độ giả lập REST API cục bộ khi chưa bật backend thật (VITE_USE_MOCK_API !== 'false')
-export const USE_MOCK_API = String(import.meta.env.VITE_USE_MOCK_API ?? 'true').toLowerCase() !== 'false'
 
 const TOKEN_STORAGE_KEY = 'library_auth_token'
 
@@ -45,10 +40,6 @@ export async function apiRequest(path, { method = 'GET', params, body } = {}) {
   const query = buildQueryString(params)
   const fullPath = `${path}${query}`
 
-  if (USE_MOCK_API) {
-    return handleMockRequest({ method, path: fullPath, body, token })
-  }
-
   const headers = { Accept: 'application/json' }
   if (body !== undefined) {
     headers['Content-Type'] = 'application/json'
@@ -84,5 +75,3 @@ export async function apiRequest(path, { method = 'GET', params, body } = {}) {
 
   return payload
 }
-
-export { resetMockDatabase }
