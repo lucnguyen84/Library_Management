@@ -4,8 +4,8 @@ export const borrowService = {
   getMyBorrows(params) {
     return apiRequest('/borrows/me', { params })
   },
-  createBorrowRequest(bookId) {
-    return apiRequest('/borrows', { method: 'POST', body: { book_id: bookId } })
+  createBorrowRequest(bookId, pickupDate, note) {
+    return apiRequest('/borrows', { method: 'POST', body: { book_id: bookId, pickup_date: pickupDate, reader_note: note } })
   },
   cancelBorrow(id) {
     return apiRequest(`/borrows/${id}/cancel`, { method: 'PATCH' })

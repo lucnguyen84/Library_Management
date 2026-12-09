@@ -62,6 +62,8 @@ CREATE TABLE IF NOT EXISTS borrow_records (
     copy_id INT,
     status ENUM('pending','borrowing','returned','rejected','cancelled') NOT NULL DEFAULT 'pending',
     request_date DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    pickup_date DATE,
+    reader_note VARCHAR(500),
     approved_date DATETIME,
     due_date DATE,
     return_date DATETIME,

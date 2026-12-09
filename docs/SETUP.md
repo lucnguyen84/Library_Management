@@ -22,6 +22,12 @@ SOURCE D:/tts/Library_Management-git/database/seed.sql;
 SHOW TABLES;
 ```
 
+### Cập nhật database đã tạo trước khi thêm ngày lấy sách
+
+Phiếu mượn có thêm hai cột: `pickup_date` (ngày bạn đọc muốn lấy sách) và `reader_note` (ghi chú tùy chọn, tối đa 500 ký tự). Database mới đã có hai cột này trong `database/schema.sql`.
+
+Với database cũ, sau khi pull code, mở [001_borrow_pickup.sql](../database/migrations/001_borrow_pickup.sql) trong MySQL Workbench bằng tài khoản có quyền `ALTER` trên `library_db` và chạy một lần. Script giữ nguyên các phiếu đã có. Sau đó khởi động lại backend để nạp API mới.
+
 `schema.sql` tạo database `library_db`. `seed.sql` có thể chạy lại; tài khoản demo mặc định bị khóa. Muốn đăng nhập thử bằng tài khoản demo, cần tự cấu hình hash bcrypt theo ghi chú trong `database/seed.sql` hoặc tạo tài khoản qua chức năng đăng ký và cấp vai trò phù hợp trực tiếp trong DB.
 
 Nếu `mysql` không có trong PATH trên Windows, gọi `mysql.exe` bằng đường dẫn cài MySQL, ví dụ:

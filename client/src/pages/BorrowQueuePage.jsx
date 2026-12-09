@@ -274,6 +274,8 @@ export default function BorrowQueuePage() {
                       <Link to={`/books/${rec.book_id}`} style={{ fontWeight: 600 }}>
                         {rec.book_title}
                       </Link>
+                      {rec.pickup_date && <div className="text-xs">Ngày lấy sách: {formatDate(rec.pickup_date)}</div>}
+                      {rec.reader_note && <div className="text-xs text-muted">Ghi chú: {rec.reader_note}</div>}
                       <div className="text-xs text-muted">
                         Bản sao:{' '}
                         {rec.copy_barcode ? (
