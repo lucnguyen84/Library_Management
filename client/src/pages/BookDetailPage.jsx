@@ -51,6 +51,9 @@ export default function BookDetailPage() {
   const [comment, setComment] = useState('')
   const [reviewError, setReviewError] = useState('')
   const [reviewBusy, setReviewBusy] = useState(false)
+  const closeReviewForm = useCallback(() => {
+    if (!reviewBusy) setReviewFormOpen(false)
+  }, [reviewBusy])
   const [deleteReviewOpen, setDeleteReviewOpen] = useState(false)
 
   const loadDetail = useCallback(async () => {
@@ -458,7 +461,7 @@ export default function BookDetailPage() {
       </Modal>
       <Modal
         isOpen={reviewFormOpen}
-        onClose={() => setReviewFormOpen(false)}
+        onClose={closeReviewForm}
         title={myReview ? 'Chỉnh sửa đánh giá của bạn' : 'Viết đánh giá đầu sách'}
         footer={
           <>

@@ -4,7 +4,7 @@ const PHONE_REGEX = /^[0-9+\-\s()]{8,20}$/
 /**
  * Validates and normalizes registration input against database schema constraints.
  */
-export function validateRegisterInput(payload) {
+export function validateProfileInput(payload) {
   const data = payload && typeof payload === 'object' ? payload : {}
   const errors = {}
 
@@ -13,25 +13,6 @@ export function validateRegisterInput(payload) {
     errors.full_name = 'Vui lòng nhập họ và tên.'
   } else if (full_name.length > 100) {
     errors.full_name = 'Họ và tên không được vượt quá 100 ký tự.'
-  }
-
-  const email = typeof data.email === 'string' ? data.email.trim().toLowerCase() : ''
-  if (!email) {
-    errors.email = 'Vui lòng nhập email.'
-  } else if (email.length > 100) {
-    errors.email = 'Email không được vượt quá 100 ký tự.'
-  } else if (!EMAIL_REGEX.test(email)) {
-    errors.email = 'Địa chỉ email không hợp lệ.'
-  }
-
-  const password = typeof data.password === 'string' ? data.password : ''
-  if (!password) {
-    errors.password = 'Vui lòng nhập mật khẩu.'
-  } else if (password.length < 6) {
-    errors.password = 'Mật khẩu cần ít nhất 6 ký tự.'
-  } else if (password.length > 72) {
-    // bcrypt silently truncates inputs longer than 72 bytes.
-    errors.password = 'Mật khẩu không được vượt quá 72 ký tự.'
   }
 
   let phone = null
@@ -50,8 +31,22 @@ export function validateRegisterInput(payload) {
     }
   }
 
+  return { value: { full_name, phone }, errors: Object.keys(errors).length ? errors : null }
+}
+
+export function validateRegisterInput(payload) {
+  const profile = validateProfileInput(payload)
+  const errors = { ...profile.errors }
+  const email = typeof payload?.email === 'string' ? payload.email.trim().toLowerCase() : ''
+  const password = typeof payload?.password === 'string' ? payload.password : ''
+  if (!email) errors.email = 'Vui lòng nhập email.'
+  else if (email.length > 100) errors.email = 'Email không được vượt quá 100 ký tự.'
+  else if (!EMAIL_REGEX.test(email)) errors.email = 'Địa chỉ email không hợp lệ.'
+  if (!password) errors.password = 'Vui lòng nhập mật khẩu.'
+  else if (password.length < 6) errors.password = 'Mật khẩu cần ít nhất 6 ký tự.'
+  else if (Buffer.byteLength(password) > 72) errors.password = 'Mật khẩu không được vượt quá 72 byte.'
   return {
-    value: { full_name, email, password, phone },
+    value: { ...profile.value, email, password },
     errors: Object.keys(errors).length > 0 ? errors : null,
   }
 }

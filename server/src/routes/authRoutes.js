@@ -13,6 +13,8 @@ export function createAuthRouter({ authController, authenticate }) {
   router.post('/google', authController.googleLogin)
   router.post('/logout', authController.logout)
   router.get('/me', authenticate, authController.me)
+  router.patch('/profile', authenticate, authController.updateProfile)
+  router.patch('/password', authenticate, authController.changePassword)
 
   return router
 }

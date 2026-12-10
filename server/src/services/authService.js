@@ -5,7 +5,7 @@ import { env } from '../config/env.js'
 import { AppError } from '../utils/appError.js'
 import { signAccessToken } from '../utils/jwt.js'
 import { createGoogleTokenVerifier } from '../utils/googleAuth.js'
-import { validateLoginInput, validateRegisterInput } from '../utils/validators.js'
+import { validateLoginInput, validateRegisterInput, validateProfileInput } from '../utils/validators.js'
 
 import { createRegistrationOtp, sendRegistrationEmail } from './registrationOtp.js'
 
@@ -62,6 +62,28 @@ export function createAuthService({
         token,
         user: toPublicUser(created),
       }
+    },
+
+    async updateProfile(id, payload) {
+      const { value, errors } = validateProfileInput(payload)
+      if (errors) throw new AppError(Object.values(errors)[0], 400, errors)
+      return { user: toPublicUser(await userModel.updateProfile(id, value)) }
+    },
+
+    async changePassword(id, payload) {
+      const { current_password, new_password } = payload || {}
+      if (typeof new_password !== 'string' || new_password.length < 6 || Buffer.byteLength(new_password) > 72) {
+        throw new AppError('Mật khẩu mới cần ít nhất 6 ký tự và tối đa 72 byte.', 400)
+      }
+      const user = await userModel.findById(id)
+      if (!user || typeof current_password !== 'string' || !await bcrypt.compare(current_password, user.password_hash)) {
+        throw new AppError('Mật khẩu hiện tại không chính xác.', 400)
+      }
+      const hash = await bcrypt.hash(new_password, BCRYPT_SALT_ROUNDS)
+      if (!await userModel.changePassword(id, user.password_hash, hash)) {
+        throw new AppError('Mật khẩu đã thay đổi. Vui lòng thử lại.', 409)
+      }
+      return { ok: true }
     },
 
     async login(payload) {

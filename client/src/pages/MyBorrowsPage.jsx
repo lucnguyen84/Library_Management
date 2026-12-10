@@ -81,9 +81,6 @@ export default function MyBorrowsPage() {
         <div>
           <div className="page-header__eyebrow">Khu vực bạn đọc</div>
           <h1>Phiếu mượn của tôi</h1>
-          <p className="page-header__desc">
-            Theo dõi trạng thái duyệt phiếu, mã bản sao được giao, hạn trả và lịch sử mượn sách của bạn.
-          </p>
         </div>
         <Link to="/" className="btn btn--primary">
           <Books size={16} aria-hidden="true" />

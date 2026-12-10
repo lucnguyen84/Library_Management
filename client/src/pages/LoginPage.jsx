@@ -5,6 +5,7 @@ import { useAuth } from '../context/AuthContext'
 import { useToast } from '../context/ToastContext'
 import { validateEmail, validateRequired, hasErrors } from '../utils/validators'
 import FormField from '../components/ui/FormField'
+import PasswordInput from '../components/ui/PasswordInput'
 import Button from '../components/ui/Button'
 import GoogleSignInButton from '../components/auth/GoogleSignInButton'
 
@@ -99,11 +100,10 @@ export default function LoginPage() {
           </FormField>
 
           <FormField id="login-password" label="Mật khẩu" required error={fieldErrors.password}>
-            <input
+            <PasswordInput
               id="login-password"
-              type="password"
               autoComplete="current-password"
-              className={`field__input ${fieldErrors.password ? 'field__input--error' : ''}`}
+              hasError={Boolean(fieldErrors.password)}
               placeholder="Nhập mật khẩu của bạn"
               value={password}
               onChange={(e) => setPassword(e.target.value)}

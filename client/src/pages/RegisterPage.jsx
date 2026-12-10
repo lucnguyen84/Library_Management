@@ -12,6 +12,7 @@ import {
   hasErrors,
 } from '../utils/validators'
 import FormField from '../components/ui/FormField'
+import PasswordInput from '../components/ui/PasswordInput'
 import Button from '../components/ui/Button'
 import GoogleSignInButton from '../components/auth/GoogleSignInButton'
 
@@ -237,11 +238,10 @@ export default function RegisterPage() {
           </FormField>
 
           <FormField id="reg-password" label="Mật khẩu" required error={fieldErrors.password} hint="Ít nhất 6 ký tự">
-            <input
+            <PasswordInput
               id="reg-password"
-              type="password"
               autoComplete="new-password"
-              className={`field__input ${fieldErrors.password ? 'field__input--error' : ''}`}
+              hasError={Boolean(fieldErrors.password)}
               placeholder="••••••••"
               value={form.password}
               onChange={(e) => handleChange('password', e.target.value)}
@@ -254,11 +254,10 @@ export default function RegisterPage() {
             required
             error={fieldErrors.confirm_password}
           >
-            <input
+            <PasswordInput
               id="reg-confirm"
-              type="password"
               autoComplete="new-password"
-              className={`field__input ${fieldErrors.confirm_password ? 'field__input--error' : ''}`}
+              hasError={Boolean(fieldErrors.confirm_password)}
               placeholder="Nhập lại mật khẩu"
               value={form.confirm_password}
               onChange={(e) => handleChange('confirm_password', e.target.value)}

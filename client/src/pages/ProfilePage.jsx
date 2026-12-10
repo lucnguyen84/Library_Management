@@ -99,9 +99,7 @@ export default function ProfilePage() {
         <div>
           <div className="page-header__eyebrow">Tài khoản cá nhân</div>
           <h1>Hồ sơ của tôi</h1>
-          <p className="page-header__desc">
-            Cập nhật thông tin liên hệ, đổi mật khẩu đăng nhập và xem vai trò được cấp trong hệ thống.
-          </p>
+
         </div>
         <Button variant="danger-outline" onClick={handleLogout}>
           <SignOut size={16} aria-hidden="true" />

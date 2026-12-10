@@ -25,6 +25,18 @@ export function createAuthController(authService) {
       res.sendStatus(204)
     },
 
+    async updateProfile(req, res, next) {
+      try {
+        res.json(await authService.updateProfile(req.auth.userId, req.body))
+      } catch (err) { next(err) }
+    },
+
+    async changePassword(req, res, next) {
+      try {
+        res.json(await authService.changePassword(req.auth.userId, req.body))
+      } catch (err) { next(err) }
+    },
+
     async login(req, res, next) {
       try {
         const result = await authService.login(req.body)
