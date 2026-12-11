@@ -55,12 +55,35 @@ export function createUserModel(dbPool = pool) {
     },
 
     async createMember({ full_name, email, password_hash, phone }) {
+      return this.createUser({
+        full_name,
+        email,
+        password_hash,
+        phone,
+        role: 'member',
+        status: 'active',
+      })
+    },
+
+    async createUser({ full_name, email, password_hash, phone, role = 'librarian', status = 'active' }) {
       const [result] = await dbPool.execute(
         `INSERT INTO users (full_name, email, password_hash, phone, role, status)
-         VALUES (?, ?, ?, ?, 'member', 'active')`,
-        [full_name, email, password_hash, phone]
+         VALUES (?, ?, ?, ?, ?, ?)`,
+        [full_name, email, password_hash, phone, role, status]
       )
       return this.findById(result.insertId)
+    },
+
+    async updateRole(id, role) {
+      const [result] = await dbPool.execute('UPDATE users SET role = ? WHERE id = ?', [role, id])
+      if (!result.affectedRows) return null
+      return this.findById(id)
+    },
+
+    async updateStatus(id, status) {
+      const [result] = await dbPool.execute('UPDATE users SET status = ? WHERE id = ?', [status, id])
+      if (!result.affectedRows) return null
+      return this.findById(id)
     },
   }
 }
