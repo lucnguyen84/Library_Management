@@ -12,6 +12,7 @@ import { errorHandler, notFoundHandler } from './middlewares/errorMiddleware.js'
 import { createAuthRouter } from './routes/authRoutes.js'
 import { createLibraryReadRouter } from './routes/libraryReadRoutes.js'
 import { createMemberRouter } from './routes/memberRoutes.js'
+import { createLibrarianRouter } from './routes/librarianRoutes.js'
 import {
   createAuthorRouter,
   createBookRouter,
@@ -88,6 +89,7 @@ export function createApp({
 
   app.use('/api', createLibraryReadRouter(authenticate))
   app.use('/api', createMemberRouter(authenticate))
+  app.use('/api', createLibrarianRouter(authenticate))
 
   app.use(notFoundHandler)
   app.use(errorHandler)

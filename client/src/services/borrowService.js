@@ -16,6 +16,9 @@ export const borrowService = {
   approveBorrow(id, payload) {
     return apiRequest(`/borrows/${id}/approve`, { method: 'PATCH', body: payload })
   },
+  confirmPickup(id, payload) {
+    return apiRequest(`/borrows/${id}/pickup`, { method: 'PATCH', body: payload })
+  },
   rejectBorrow(id, payload) {
     return apiRequest(`/borrows/${id}/reject`, { method: 'PATCH', body: payload })
   },

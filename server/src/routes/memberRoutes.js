@@ -59,7 +59,8 @@ export function createMemberRouter(authenticate, db = pool) {
   action('put', '/reviews/:id', async (id, userId, body) => {
     const { rating, comment } = reviewInput(body)
     const [result] = await db.execute(
-      'UPDATE reviews SET rating = ?, comment = ? WHERE id = ? AND user_id = ?', [rating, comment, id, userId]
+      'UPDATE reviews SET rating = ?, comment = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ? AND user_id = ?',
+      [rating, comment, id, userId]
     )
     if (!result.affectedRows) throw new AppError('Không tìm thấy đánh giá của bạn.', 404)
     return { id }

@@ -22,11 +22,16 @@ export default function LoginPage() {
   const [submitting, setSubmitting] = useState(false)
 
   const navigateByRole = (signedIn) => {
+    if (signedIn.role === 'librarian') {
+      const previous = location.state?.from
+      const allowed = previous === '/profile' || previous === '/statistics' ||
+        previous?.startsWith('/librarian/') || previous?.startsWith('/books/')
+      navigate(allowed ? previous : '/librarian/borrows', { replace: true })
+      return
+    }
     const redirectTo = signedIn.role === 'member' ? '/' : location.state?.from || '/'
     if (redirectTo && redirectTo !== '/login' && redirectTo !== '/register') {
       navigate(redirectTo, { replace: true })
-    } else if (signedIn.role === 'librarian') {
-      navigate('/librarian/borrows', { replace: true })
     } else if (signedIn.role === 'admin') {
       navigate('/admin/users', { replace: true })
     } else {

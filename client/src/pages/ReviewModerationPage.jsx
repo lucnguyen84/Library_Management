@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { MagnifyingGlass, Eye, EyeSlash } from '@phosphor-icons/react'
 import { reviewService } from '../services/reviewService'
 import { useToast } from '../context/ToastContext'
-import { REVIEW_STATUS_META, formatDate } from '../utils/formatters'
+import { REVIEW_STATUS_META, formatReviewDate } from '../utils/formatters'
 import Badge from '../components/ui/Badge'
 import Button from '../components/ui/Button'
 import Modal from '../components/ui/Modal'
@@ -155,7 +155,7 @@ export default function ReviewModerationPage() {
                       <Link to={`/books/${rev.book_id}`} style={{ fontWeight: 600 }}>
                         {rev.book_title}
                       </Link>
-                      <div className="text-xs text-muted">{formatDate(rev.created_at)}</div>
+                      <div className="text-xs text-muted">{formatReviewDate(rev)}</div>
                     </td>
                     <td style={{ fontWeight: 500 }}>{rev.user_name}</td>
                     <td style={{ maxWidth: '320px' }}>
