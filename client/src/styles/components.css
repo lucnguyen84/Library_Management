@@ -262,6 +262,12 @@
   box-shadow: 0 0 0 3px rgba(180, 83, 9, 0.14);
 }
 
+.field__input[readonly] {
+  background: var(--color-surface-subtle);
+  color: var(--color-text-secondary);
+  cursor: default;
+}
+
 .field__input--error,
 .field__select--error,
 .field__textarea--error {

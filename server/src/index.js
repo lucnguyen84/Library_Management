@@ -1,5 +1,6 @@
 import { assertRequiredEnv, env } from './config/env.js'
-import { testConnection } from './config/db.js'
+import { expireReservations } from './services/librarianLoans.js'
+import { pool, testConnection } from './config/db.js'
 import { createApp } from './app.js'
 
 async function startServer() {
@@ -16,6 +17,16 @@ async function startServer() {
     process.exit(1)
   }
 
+  async function sweep() {
+    try {
+      await expireReservations(pool)
+    } catch (error) {
+      console.error('Không thể cập nhật phiếu hết hạn:', error.code)
+    } finally {
+      setTimeout(sweep, 15000).unref()
+    }
+  }
+  void sweep()
   const app = createApp()
   app.listen(env.PORT, () => {
     console.log(`Library Management API đang chạy tại http://localhost:${env.PORT}`)

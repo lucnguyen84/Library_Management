@@ -205,7 +205,7 @@ export default function InventoryPage() {
     try {
       if (editingCopy) {
         await bookService.updateCopy(editingCopy.id, {
-          status: editingCopy.status === 'borrowed' ? undefined : copyForm.status,
+          status: ['reserved', 'borrowed'].includes(editingCopy.status) ? undefined : copyForm.status,
           condition_note: copyForm.condition_note,
         })
         toast.success(`Đã cập nhật bản sao ${editingCopy.barcode}.`)
@@ -877,8 +877,8 @@ export default function InventoryPage() {
               id="cp-status"
               label="Tình trạng bản sao"
               hint={
-                editingCopy.status === 'borrowed'
-                  ? 'Bản sao đang được cho mượn — hãy đóng phiếu ở màn hình Duyệt mượn & trả.'
+                ['reserved', 'borrowed'].includes(editingCopy.status)
+                  ? 'Bản sao đã gắn với phiếu. Xử lý tại màn hình Duyệt mượn & trả.'
                   : 'Ghi nhận sách sẵn sàng, hư hỏng hoặc đã mất.'
               }
             >
@@ -886,11 +886,11 @@ export default function InventoryPage() {
                 id="cp-status"
                 className="field__select"
                 value={copyForm.status}
-                disabled={editingCopy.status === 'borrowed'}
+                disabled={['reserved', 'borrowed'].includes(editingCopy.status)}
                 onChange={(e) => setCopyForm((p) => ({ ...p, status: e.target.value }))}
               >
-                {editingCopy.status === 'borrowed' ? (
-                  <option value="borrowed">Đang cho mượn</option>
+                {['reserved', 'borrowed'].includes(editingCopy.status) ? (
+                  <option value={editingCopy.status}>{COPY_STATUS_META[editingCopy.status].label}</option>
                 ) : null}
                 <option value="available">Sẵn sàng (available)</option>
                 <option value="damaged">Hư hỏng (damaged)</option>

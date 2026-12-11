@@ -185,13 +185,13 @@ export function createCatalogModel(dbPool = pool) {
              COUNT(*) AS active_count,
              SUM(CASE WHEN status = 'borrowing' AND due_date < CURDATE() THEN 1 ELSE 0 END) AS overdue_count
            FROM borrow_records
-           WHERE user_id = ? AND status IN ('pending', 'borrowing')`,
+           WHERE user_id = ? AND status IN ('pending', 'reserved', 'borrowing')`,
           [userId]
         ),
         dbPool.execute(
           `SELECT id, user_id, book_id, copy_id, status, request_date, approved_date, due_date, return_date, reject_reason
            FROM borrow_records
-           WHERE user_id = ? AND book_id = ? AND status IN ('pending', 'borrowing')
+           WHERE user_id = ? AND book_id = ? AND status IN ('pending', 'reserved', 'borrowing')
            LIMIT 1`,
           [userId, bookId]
         ),

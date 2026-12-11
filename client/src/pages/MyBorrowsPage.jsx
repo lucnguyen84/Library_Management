@@ -24,6 +24,7 @@ import { EmptyState, ErrorState, TableSkeleton } from '../components/ui/StateVie
 const STATUS_TABS = [
   { key: '', label: 'Tất cả' },
   { key: 'pending', label: 'Chờ duyệt' },
+  { key: 'reserved', label: 'Chờ nhận' },
   { key: 'borrowing', label: 'Đang mượn' },
   { key: 'overdue', label: 'Quá hạn' },
   { key: 'returned', label: 'Đã trả' },
@@ -79,7 +80,7 @@ export default function MyBorrowsPage() {
     <div>
       <section className="page-header">
         <div>
-          <div className="page-header__eyebrow">Khu vực bạn đọc</div>
+          <div className="page-header__eyebrow"></div>
           <h1>Phiếu mượn của tôi</h1>
         </div>
         <Link to="/" className="btn btn--primary">
@@ -97,7 +98,7 @@ export default function MyBorrowsPage() {
           <div className="stat-card__value">
             {summary.activeCount} / {summary.maxActive}
           </div>
-          <div className="stat-card__sub">Tính gộp phiếu chờ duyệt và đang mượn</div>
+          <div className="stat-card__sub">Tính gộp phiếu chờ duyệt, chờ nhận và đang mượn</div>
         </div>
 
         <div className="stat-card">
@@ -226,7 +227,7 @@ export default function MyBorrowsPage() {
                           Hạn: {formatDate(rec.due_date)}
                         </div>
                       ) : (
-                        <span className="text-muted">Chưa gán</span>
+                        <span className="text-muted">{rec.status === 'reserved' ? 'Giữ đến ' + formatDateTime(rec.hold_until) : 'Chưa gán'}</span>
                       )}
                       {rec.return_date ? (
                         <div className="text-xs text-muted">Trả: {formatDate(rec.return_date)}</div>
@@ -234,7 +235,7 @@ export default function MyBorrowsPage() {
                     </td>
                     <td className="text-sm" style={{ maxWidth: '240px' }}>
                       {rec.reject_reason ? (
-                        <span style={{ color: 'var(--color-danger)' }}>Lý do từ chối: {rec.reject_reason}</span>
+                        <span style={{ color: 'var(--color-danger)' }}>{rec.status === 'cancelled' ? 'Lý do hủy' : 'Lý do từ chối'}: {rec.reject_reason}</span>
                       ) : rec.status === 'returned' ? (
                         <Link to={`/books/${rec.book_id}`} className="text-xs" style={{ fontWeight: 600 }}>
                           Viết / xem đánh giá →

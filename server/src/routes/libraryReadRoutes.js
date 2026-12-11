@@ -6,7 +6,7 @@ import { AppError } from '../utils/appError.js'
 const overdue = "COALESCE(r.status = 'borrowing' AND r.due_date < CURRENT_DATE, 0)"
 const loans = `
   SELECT r.*, DATE_FORMAT(r.due_date, '%Y-%m-%d') AS due_date,
-         u.full_name AS user_name, u.email AS user_email, b.title AS book_title,
+         u.full_name AS user_name, u.phone AS reader_phone, u.email AS user_email, b.title AS book_title,
          a.name AS book_author, b.cover_url AS book_cover_url, c.barcode AS copy_barcode,
          c.status AS copy_status, p.full_name AS processed_by_name, ${overdue} AS is_overdue
   FROM borrow_records r JOIN users u ON u.id = r.user_id
@@ -57,7 +57,7 @@ export function createLibraryReadRouter(authenticate) {
       if (past) throw new AppError('Ngày lấy sách phải từ hôm nay trở đi.', 400)
       const [active] = await connection.execute(
         `SELECT book_id, status = 'borrowing' AND due_date < CURRENT_DATE AS overdue
-         FROM borrow_records WHERE user_id = ? AND status IN ('pending','borrowing')`, [userId])
+         FROM borrow_records WHERE user_id = ? AND status IN ('pending','reserved','borrowing')`, [userId])
       if (active.some(row => row.book_id === book_id)) throw new AppError('Bạn đã có phiếu cho sách này.', 409)
       if (active.some(row => row.overdue)) throw new AppError('Bạn đang có sách quá hạn.', 409)
       if (active.length >= 3) throw new AppError('Bạn đã đạt giới hạn 3 phiếu mượn.', 409)
@@ -119,7 +119,7 @@ export function createLibraryReadRouter(authenticate) {
     return {
       items: filterLoans(rows, filters),
       summary: {
-        activeCount: rows.filter(row => ['pending', 'borrowing'].includes(row.status)).length,
+        activeCount: rows.filter(row => ['pending', 'reserved', 'borrowing'].includes(row.status)).length,
         overdueCount: rows.filter(row => row.is_overdue).length,
         maxActive: 3,
       },
@@ -134,7 +134,7 @@ export function createLibraryReadRouter(authenticate) {
     const role = auth.role === 'librarian' ? 'member' : filters.role
     const rows = await query(`
       SELECT ${users}, COUNT(r.id) AS total_loans,
-             COUNT(CASE WHEN r.status IN ('pending', 'borrowing') THEN 1 END) AS active_loans,
+             COUNT(CASE WHEN r.status IN ('pending', 'reserved', 'borrowing') THEN 1 END) AS active_loans,
              COUNT(CASE WHEN ${overdue} THEN 1 END) AS overdue_loans
       FROM users u LEFT JOIN borrow_records r ON r.user_id = u.id
       GROUP BY u.id ORDER BY u.created_at DESC, u.id DESC
@@ -166,6 +166,7 @@ export function createLibraryReadRouter(authenticate) {
         COUNT(CASE WHEN status = 'rejected' THEN 1 END) AS rejectedCount FROM borrow_records`),
       query(`SELECT COUNT(*) AS total,
         COUNT(CASE WHEN status = 'available' THEN 1 END) AS available,
+        COUNT(CASE WHEN status = 'reserved' THEN 1 END) AS reserved,
         COUNT(CASE WHEN status = 'borrowed' THEN 1 END) AS borrowed,
         COUNT(CASE WHEN status = 'damaged' THEN 1 END) AS damaged,
         COUNT(CASE WHEN status = 'lost' THEN 1 END) AS lost FROM book_copies`),

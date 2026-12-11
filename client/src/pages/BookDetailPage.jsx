@@ -20,6 +20,7 @@ import {
   BORROW_STATUS_META,
   COPY_STATUS_META,
   formatDate,
+  formatReviewDate,
   getEffectiveBorrowStatus,
 } from '../utils/formatters'
 import BookCover from '../components/ui/BookCover'
@@ -178,13 +179,16 @@ export default function BookDetailPage() {
     } else if (memberContext.hasOverdue) {
       borrowBlockReason = 'Bạn đang có sách quá hạn chưa trả nên tạm thời không thể gửi yêu cầu mượn mới.'
     } else if (memberContext.activeLoansCount >= memberContext.maxActiveLoans) {
-      borrowBlockReason = `Bạn đã đạt giới hạn tối đa ${memberContext.maxActiveLoans} phiếu chờ duyệt và đang mượn cùng lúc.`
+      borrowBlockReason = `Bạn đã đạt giới hạn tối đa ${memberContext.maxActiveLoans} phiếu chờ duyệt, chờ nhận và đang mượn cùng lúc.`
     } else if (book.available_copies === 0) {
       borrowBlockReason = 'Hiện chưa có bản sao sẵn sàng trong kho để mượn.'
     }
   }
 
   const myReview = memberContext?.myReview
+  const otherReviews = myReview
+    ? reviews.filter((rev) => rev.id !== myReview.id && rev.user_id !== user?.id)
+    : reviews
 
   return (
     <div className="form-stack" style={{ gap: 'var(--space-8)' }}>
@@ -408,35 +412,45 @@ export default function BookDetailPage() {
                       </Button>
                     </div>
                   </div>
-                  <div style={{ marginTop: '0.4rem' }}>
+                  <div
+                    style={{
+                      marginTop: '0.4rem',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: 'var(--space-2)',
+                      flexWrap: 'wrap',
+                    }}
+                  >
                     <StarRatingDisplay value={myReview.rating} size={15} />
+                    <span className="text-xs text-muted">{formatReviewDate(myReview)}</span>
                   </div>
                   <p style={{ marginTop: '0.5rem' }}>{myReview.comment}</p>
                 </div>
               ) : null}
 
-              {reviews.length === 0 ? (
+              {reviews.length === 0 && !myReview ? (
                 <EmptyState
                   title="Chưa có đánh giá công khai"
                   description="Hãy là người đầu tiên chia sẻ cảm nhận sau khi mượn và đọc xong cuốn sách này."
                 />
-              ) : (
+              ) : otherReviews.length > 0 ? (
                 <div>
-                  {reviews.map((rev) => (
+                  {otherReviews.map((rev) => (
                     <article key={rev.id} className="review-item">
                       <div className="review-item__header">
                         <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                           <strong>{rev.user_name}</strong>
                           {user?.id === rev.user_id ? <Badge tone="info">Của bạn</Badge> : null}
                         </div>
-                        <span className="text-xs text-muted">{formatDate(rev.created_at)}</span>
+                        <span className="text-xs text-muted">{formatReviewDate(rev)}</span>
                       </div>
                       <StarRatingDisplay value={rev.rating} size={15} />
                       <p style={{ color: 'var(--color-text-secondary)' }}>{rev.comment}</p>
                     </article>
                   ))}
                 </div>
-              )}
+              ) : null}
             </div>
           </section>
         </div>

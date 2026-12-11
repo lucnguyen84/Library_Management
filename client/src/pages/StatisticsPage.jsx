@@ -136,6 +136,7 @@ export default function StatisticsPage() {
           </div>
           <div className="form-stack" style={{ gap: 'var(--space-3)' }}>
             <MetricBar label="Sẵn sàng cho mượn (available)" value={operations.copyBreakdown.available} max={copyTotal} tone="success" />
+            <MetricBar label="Đang giữ chờ nhận" value={operations.copyBreakdown.reserved || 0} max={copyTotal} tone="accent" />
             <MetricBar label="Đang cho mượn (borrowed)" value={operations.copyBreakdown.borrowed} max={copyTotal} tone="primary" />
             <MetricBar label="Hư hỏng (damaged)" value={operations.copyBreakdown.damaged} max={copyTotal} tone="accent" />
             <MetricBar label="Mất sách (lost)" value={operations.copyBreakdown.lost} max={copyTotal} tone="danger" />
