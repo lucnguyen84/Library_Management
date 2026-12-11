@@ -5,14 +5,17 @@ import defaultUserModel from './models/userModel.js'
 import defaultCatalogModel from './models/catalogModel.js'
 import { createAuthService } from './services/authService.js'
 import { createCatalogService } from './services/catalogService.js'
+import { createAdminUserService } from './services/adminUserService.js'
 import { createAuthController } from './controllers/authController.js'
 import { createCatalogController } from './controllers/catalogController.js'
+import { createAdminUserController } from './controllers/adminUserController.js'
 import { createAuthenticate, createOptionalAuthenticate } from './middlewares/authMiddleware.js'
 import { errorHandler, notFoundHandler } from './middlewares/errorMiddleware.js'
 import { createAuthRouter } from './routes/authRoutes.js'
 import { createLibraryReadRouter } from './routes/libraryReadRoutes.js'
 import { createMemberRouter } from './routes/memberRoutes.js'
 import { createLibrarianRouter } from './routes/librarianRoutes.js'
+import { createAdminRouter } from './routes/adminRoutes.js'
 import {
   createAuthorRouter,
   createBookRouter,
@@ -82,6 +85,9 @@ export function createApp({
   const catalogService = createCatalogService({ catalogModel })
   const catalogController = createCatalogController(catalogService)
 
+  const adminUserService = createAdminUserService({ userModel })
+  const adminUserController = createAdminUserController(adminUserService)
+
   app.use('/api/auth', createAuthRouter({ authController, authenticate }))
   app.use('/api/books', createBookRouter({ catalogController, optionalAuthenticate }))
   app.use('/api/categories', createCategoryRouter({ catalogController }))
@@ -90,6 +96,7 @@ export function createApp({
   app.use('/api', createLibraryReadRouter(authenticate))
   app.use('/api', createMemberRouter(authenticate))
   app.use('/api', createLibrarianRouter(authenticate))
+  app.use('/api', createAdminRouter({ adminUserController, authenticate }))
 
   app.use(notFoundHandler)
   app.use(errorHandler)
