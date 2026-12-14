@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react'
+import Pagination, { usePagination } from '../components/ui/Pagination'
 import { Link } from 'react-router-dom'
 import {
   Plus,
@@ -328,6 +329,8 @@ export default function InventoryPage() {
     if (copyStatusFilter && c.status !== copyStatusFilter) return false
     return true
   })
+  const tabItems = { books: filteredBooks, copies: filteredCopies, authors, categories }
+  const list = usePagination(tabItems[activeTab], [activeTab, bookSearch, copyBookFilter, copyStatusFilter])
 
   return (
     <div>
@@ -443,7 +446,7 @@ export default function InventoryPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {filteredBooks.map((book) => (
+                  {list.items.map((book) => (
                     <tr key={book.id}>
                       <td>
                         <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center' }}>
@@ -566,7 +569,7 @@ export default function InventoryPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {filteredCopies.map((copy) => {
+                  {list.items.map((copy) => {
                     const meta = COPY_STATUS_META[copy.status] || { label: copy.status, tone: 'neutral' }
                     return (
                       <tr key={copy.id}>
@@ -618,7 +621,7 @@ export default function InventoryPage() {
                 </tr>
               </thead>
               <tbody>
-                {authors.map((a) => (
+                {list.items.map((a) => (
                   <tr key={a.id}>
                     <td style={{ fontWeight: 600 }}>{a.name}</td>
                     <td className="text-muted" style={{ maxWidth: '420px' }}>
@@ -669,7 +672,7 @@ export default function InventoryPage() {
                 </tr>
               </thead>
               <tbody>
-                {categories.map((c) => (
+                {list.items.map((c) => (
                   <tr key={c.id}>
                     <td style={{ fontWeight: 600 }}>{c.name}</td>
                     <td className="text-muted" style={{ maxWidth: '420px' }}>
@@ -699,6 +702,8 @@ export default function InventoryPage() {
           </div>
         </div>
       ) : null}
+
+      {!loading && !error && <Pagination list={list} label="quản lý kho" />}
 
       {/* MODAL: BOOK CREATE / EDIT */}
       <Modal

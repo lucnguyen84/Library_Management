@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react'
+import Pagination, { usePagination } from '../components/ui/Pagination'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import {
   ArrowLeft,
@@ -160,6 +161,14 @@ export default function BookDetailPage() {
     }
   }
 
+  const { item: book, copies = [], reviews = [], memberContext } = data || {}
+  const myReview = memberContext?.myReview
+  const otherReviews = myReview
+    ? reviews.filter((rev) => rev.id !== myReview.id && rev.user_id !== user?.id)
+    : reviews
+  const copyList = usePagination(copies, [id])
+  const reviewList = usePagination(otherReviews, [id, user?.id])
+
   if (loading) {
     return <TableSkeleton rows={6} />
   }
@@ -167,8 +176,6 @@ export default function BookDetailPage() {
   if (error || !data?.item) {
     return <ErrorState title="Không tìm thấy sách" message={error} onRetry={loadDetail} />
   }
-
-  const { item: book, copies = [], reviews = [], memberContext } = data
 
   // Determine member borrow eligibility message
   let borrowBlockReason = ''
@@ -184,11 +191,6 @@ export default function BookDetailPage() {
       borrowBlockReason = 'Hiện chưa có bản sao sẵn sàng trong kho để mượn.'
     }
   }
-
-  const myReview = memberContext?.myReview
-  const otherReviews = myReview
-    ? reviews.filter((rev) => rev.id !== myReview.id && rev.user_id !== user?.id)
-    : reviews
 
   return (
     <div className="form-stack" style={{ gap: 'var(--space-8)' }}>
@@ -327,7 +329,7 @@ export default function BookDetailPage() {
                     </tr>
                   </thead>
                   <tbody>
-                    {copies.map((copy) => {
+                    {copyList.items.map((copy) => {
                       const meta = COPY_STATUS_META[copy.status] || { label: copy.status, tone: 'neutral' }
                       return (
                         <tr key={copy.id}>
@@ -344,6 +346,7 @@ export default function BookDetailPage() {
                   </tbody>
                 </table>
               </div>
+              <Pagination list={copyList} label="bản sao của đầu sách" />
             </div>
           ) : null}
 
@@ -436,7 +439,7 @@ export default function BookDetailPage() {
                 />
               ) : otherReviews.length > 0 ? (
                 <div>
-                  {otherReviews.map((rev) => (
+                  {reviewList.items.map((rev) => (
                     <article key={rev.id} className="review-item">
                       <div className="review-item__header">
                         <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
@@ -449,6 +452,7 @@ export default function BookDetailPage() {
                       <p style={{ color: 'var(--color-text-secondary)' }}>{rev.comment}</p>
                     </article>
                   ))}
+                  <Pagination list={reviewList} label="đánh giá sách" />
                 </div>
               ) : null}
             </div>

@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react'
+import Pagination, { usePagination } from '../components/ui/Pagination'
 import { Link } from 'react-router-dom'
 import { MagnifyingGlass, Eye, EyeSlash } from '@phosphor-icons/react'
 import { reviewService } from '../services/reviewService'
@@ -75,6 +76,8 @@ export default function ReviewModerationPage() {
     }
   }
 
+  const list = usePagination(reviews, [search, statusFilter])
+
   return (
     <div>
       <section className="page-header">
@@ -147,7 +150,7 @@ export default function ReviewModerationPage() {
               </tr>
             </thead>
             <tbody>
-              {reviews.map((rev) => {
+              {list.items.map((rev) => {
                 const meta = REVIEW_STATUS_META[rev.status] || { label: rev.status, tone: 'neutral' }
                 return (
                   <tr key={rev.id}>
@@ -203,6 +206,7 @@ export default function ReviewModerationPage() {
           </table>
         </div>
       )}
+      {!loading && !error && <Pagination list={list} label="kiểm duyệt đánh giá" />}
 
       <Modal
         isOpen={Boolean(target)}

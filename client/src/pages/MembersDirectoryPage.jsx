@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react'
+import Pagination, { usePagination } from '../components/ui/Pagination'
 import { MagnifyingGlass, WarningCircle } from '@phosphor-icons/react'
 import { userService } from '../services/userService'
 import { USER_STATUS_META, formatDate } from '../utils/formatters'
@@ -29,6 +30,8 @@ export default function MembersDirectoryPage() {
     const t = setTimeout(() => loadMembers(), 160)
     return () => clearTimeout(t)
   }, [loadMembers])
+
+  const list = usePagination(members, [search, statusFilter])
 
   return (
     <div>
@@ -99,7 +102,7 @@ export default function MembersDirectoryPage() {
               </tr>
             </thead>
             <tbody>
-              {members.map((m) => {
+              {list.items.map((m) => {
                 const statusMeta = USER_STATUS_META[m.status] || { label: m.status, tone: 'neutral' }
                 return (
                   <tr key={m.id}>
@@ -132,6 +135,7 @@ export default function MembersDirectoryPage() {
           </table>
         </div>
       )}
+      {!loading && !error && <Pagination list={list} label="bạn đọc" />}
     </div>
   )
 }

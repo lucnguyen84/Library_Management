@@ -1,4 +1,5 @@
 import express from 'express'
+import { answerReader } from './services/readingAssistant.js'
 import cors from 'cors'
 import { env } from './config/env.js'
 import defaultUserModel from './models/userModel.js'
@@ -81,6 +82,12 @@ export function createApp({
   const authController = createAuthController(authService)
   const authenticate = createAuthenticate({ userModel, jwtSecret })
   const optionalAuthenticate = createOptionalAuthenticate({ userModel, jwtSecret })
+
+  app.post('/api/reading-assistant', optionalAuthenticate, async (req, res, next) => {
+    try {
+      res.json(await answerReader(req.body, catalogModel, req.auth?.role ?? 'guest'))
+    } catch (error) { next(error) }
+  })
 
   const catalogService = createCatalogService({ catalogModel })
   const catalogController = createCatalogController(catalogService)

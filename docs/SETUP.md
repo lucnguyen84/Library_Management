@@ -101,3 +101,8 @@ npm run build    # build frontend vào client/dist
 ## Ghi chú bảo mật
 
 Không commit `server/.env` hoặc thông tin mật khẩu/token thật. Dùng `.env.example` làm mẫu; không dùng khóa JWT phát triển cho môi trường triển khai.
+## Trợ lý sách trên trang danh mục
+
+Cuốn sách nổi **Bookie** mở khung trò chuyện khi nhấn và có thể kéo đến vị trí khác. Backend lấy danh mục từ MySQL rồi gọi Gemini để gợi ý hoặc tóm tắt sách theo mô tả của thư viện.
+
+Tạo khóa trong [Google AI Studio](https://aistudio.google.com/apikey), điền vào `GEMINI_API_KEY` trong `server/.env` trên máy chạy backend, rồi khởi động lại backend. Tất cả bạn đọc dùng chung backend đó có thể mở Bookie ngay trong trình duyệt. Có thể đổi mô hình bằng `GEMINI_MODEL` nếu cần.

@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react'
+import Pagination, { usePagination } from '../components/ui/Pagination'
 import { Link } from 'react-router-dom'
 import {
   Books,
@@ -75,6 +76,8 @@ export default function MyBorrowsPage() {
       setCancelling(false)
     }
   }
+
+  const list = usePagination(records, [statusFilter])
 
   return (
     <div>
@@ -182,7 +185,7 @@ export default function MyBorrowsPage() {
               </tr>
             </thead>
             <tbody>
-              {records.map((rec) => {
+              {list.items.map((rec) => {
                 const eff = getEffectiveBorrowStatus(rec)
                 const meta = BORROW_STATUS_META[eff] || { label: eff, tone: 'neutral' }
                 return (
@@ -267,6 +270,7 @@ export default function MyBorrowsPage() {
           </table>
         </div>
       )}
+      {!loading && !error && <Pagination list={list} label="phiếu mượn của tôi" />}
 
       <Modal
         isOpen={Boolean(cancelTarget)}

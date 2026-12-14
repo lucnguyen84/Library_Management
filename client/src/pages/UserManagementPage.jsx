@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react'
+import Pagination, { usePagination } from '../components/ui/Pagination'
 import {
   MagnifyingGlass,
   UserPlus,
@@ -100,6 +101,8 @@ export default function UserManagementPage() {
       setCreateOpen(false)
       await loadUsers()
     } catch (err) {
+      if (err.details) setFieldErrors(err.details)
+      else if (err.status === 409) setFieldErrors({ email: err.message })
       toast.error(err.message)
     } finally {
       setCreating(false)
@@ -137,6 +140,8 @@ export default function UserManagementPage() {
       setBusyId(null)
     }
   }
+
+  const list = usePagination(users, [search, roleFilter, statusFilter])
 
   return (
     <div>
@@ -225,7 +230,7 @@ export default function UserManagementPage() {
               </tr>
             </thead>
             <tbody>
-              {users.map((u) => {
+              {list.items.map((u) => {
                 const isSelf = u.id === currentUser?.id
                 const statusMeta = USER_STATUS_META[u.status] || { label: u.status, tone: 'neutral' }
                 return (
@@ -295,6 +300,7 @@ export default function UserManagementPage() {
           </table>
         </div>
       )}
+      {!loading && !error && <Pagination list={list} label="tài khoản" />}
 
       {/* CREATE ACCOUNT MODAL */}
       <Modal
