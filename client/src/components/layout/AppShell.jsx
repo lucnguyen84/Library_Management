@@ -27,7 +27,7 @@ export default function AppShell() {
   const toast = useToast()
   const navigate = useNavigate()
   const location = useLocation()
-  const isAuthPage = /^\/(login|register)\/*$/i.test(location.pathname)
+  const isAuthPage = /^\/(login|register|forgot-password)\/*$/i.test(location.pathname)
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
 
   const navItems = useMemo(() => {

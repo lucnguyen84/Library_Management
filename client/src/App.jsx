@@ -8,6 +8,7 @@ import ProtectedRoute from './components/layout/ProtectedRoute'
 import CatalogPage from './pages/CatalogPage'
 import BookDetailPage from './pages/BookDetailPage'
 import LoginPage from './pages/LoginPage'
+import ForgotPasswordPage from './pages/ForgotPasswordPage'
 import RegisterPage from './pages/RegisterPage'
 import ProfilePage from './pages/ProfilePage'
 import MyBorrowsPage from './pages/MyBorrowsPage'
@@ -30,6 +31,7 @@ export default function App() {
               <Route path="/" element={<CatalogPage />} />
               <Route path="/books/:id" element={<BookDetailPage />} />
               <Route path="/login" element={<LoginPage />} />
+              <Route path="/forgot-password" element={<ForgotPasswordPage />} />
               <Route path="/register" element={<RegisterPage />} />
 
               {/* Authenticated profile */}

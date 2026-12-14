@@ -4,7 +4,7 @@ import { AppError } from '../utils/appError.js'
 
 const validity = 180_000
 
-export async function sendRegistrationEmail(email, code) {
+export async function sendRegistrationEmail(email, code, subject = 'Mã xác thực đăng ký thư viện') {
   const user = process.env.GMAIL_USER
   const pass = process.env.GMAIL_APP_PASSWORD
   if (!user || !pass) throw new AppError('Máy chủ chưa cấu hình Gmail để gửi mã xác thực.', 503)
@@ -15,7 +15,7 @@ export async function sendRegistrationEmail(email, code) {
     await mail.sendMail({
       from: { name: 'Thư viện công cộng', address: user },
       to: email,
-      subject: 'Mã xác thực đăng ký thư viện',
+      subject,
       text: `Mã xác thực của bạn là ${code}. Mã có hiệu lực trong 3 phút.`,
     })
   } catch {

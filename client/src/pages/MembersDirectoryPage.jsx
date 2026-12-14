@@ -115,7 +115,7 @@ export default function MembersDirectoryPage() {
                       <Badge tone={statusMeta.tone}>{statusMeta.label}</Badge>
                     </td>
                     <td>
-                      <strong>{m.active_loans}</strong> / 3
+                      <strong>{m.active_loans}</strong> / 5
                     </td>
                     <td>
                       {m.overdue_loans > 0 ? (

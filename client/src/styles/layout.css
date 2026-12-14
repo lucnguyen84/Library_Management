@@ -274,9 +274,25 @@
 
 .book-detail-layout {
   display: grid;
-  grid-template-columns: 280px minmax(0, 1fr);
-  gap: var(--space-8);
+  grid-template-columns: minmax(210px, 24%) minmax(0, 1fr);
+  gap: var(--space-5);
   align-items: start;
+}
+
+.book-detail-layout > .form-stack { min-width: 0; gap: var(--space-5); }
+.book-detail-content { container-type: inline-size; overflow-wrap: anywhere; }
+.book-detail-content .meta-list {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  padding: var(--space-5);
+  gap: var(--space-4) var(--space-5);
+}
+.book-detail-heading h1 { text-wrap: balance; line-height: 1.2; }
+.book-detail-content .card--padded > p { max-width: 76ch; line-height: 1.7; }
+@container (min-width: 760px) {
+  .book-detail-content .meta-list { grid-template-columns: 1.05fr 1.4fr 1fr 1fr; }
+}
+@container (max-width: 340px) {
+  .book-detail-content .meta-list { grid-template-columns: 1fr; }
 }
 
 .auth-layout {

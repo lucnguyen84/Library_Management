@@ -271,3 +271,61 @@ END//
 DELIMITER ;
 CALL seed_library_catalog();
 DROP PROCEDURE seed_library_catalog;
+
+-- Danh mục đọc mở rộng. Mã kho cố định giúp nhập lại mà không tạo thêm bản sao.
+CREATE TEMPORARY TABLE seed_reading_list (
+    stock_code VARCHAR(40) PRIMARY KEY,
+    title VARCHAR(255) NOT NULL,
+    author_name VARCHAR(100) NOT NULL,
+    category_name VARCHAR(100) NOT NULL,
+    synopsis TEXT NOT NULL
+) DEFAULT CHARSET=utf8mb4;
+
+INSERT INTO seed_reading_list VALUES
+('BS-101','Tắt đèn','Ngô Tất Tố','Văn học','Chị Dậu tìm mọi cách cứu chồng trong những ngày làng quê bị thúc sưu.'),
+('BS-102','Số đỏ','Vũ Trọng Phụng','Văn học','Những bước tiến thân của Xuân Tóc Đỏ phơi bày các nghịch lý của xã hội thành thị.'),
+('BS-103','Những ngày thơ ấu','Nguyên Hồng','Văn học','Hồi ký về tuổi thơ thiếu thốn và tình mẫu tử qua góc nhìn của một đứa trẻ.'),
+('BS-104','Gió lạnh đầu mùa','Thạch Lam','Văn học','Tập truyện ngắn khám phá đời sống bình dị qua những khoảnh khắc của lòng trắc ẩn.'),
+('BS-105','Đất rừng phương Nam','Đoàn Giỏi','Văn học','Hành trình lưu lạc của cậu bé An dẫn người đọc qua rừng tràm và sông nước Nam Bộ.'),
+('BS-106','Tuổi thơ dữ dội','Phùng Quán','Văn học','Những thiếu niên tham gia kháng chiến ở Huế trải qua thử thách của tình bạn và lòng dũng cảm.'),
+('BS-107','Mắt biếc','Nguyễn Nhật Ánh','Văn học','Ngạn kể lại tình cảm dành cho Hà Lan từ những ngày thơ ấu ở làng Đo Đo.'),
+('BS-108','Hoàng tử bé','Antoine de Saint-Exupéry','Văn học','Cuộc gặp giữa người phi công và cậu bé từ một hành tinh xa gợi suy nghĩ về tình bạn và trách nhiệm.'),
+('BS-109','Tiếng gọi nơi hoang dã','Jack London','Văn học','Chú chó Buck học cách sinh tồn giữa vùng đất phương Bắc và dần tìm về bản năng hoang dã.'),
+('BS-110','Hai vạn dặm dưới biển','Jules Verne','Văn học','Đoàn thám hiểm khám phá đại dương trên tàu ngầm Nautilus của thuyền trưởng Nemo.'),
+('BS-111','Vũ trụ','Carl Sagan','Khoa học','Một hành trình từ các hành tinh đến những thiên hà xa xôi và lịch sử con người tìm hiểu bầu trời.'),
+('BS-112','Mùa xuân vắng lặng','Rachel Carson','Khoa học','Tác giả khảo sát tác động của thuốc trừ sâu đối với chim, nguồn nước và các hệ sinh thái.'),
+('BS-113','Gen vị kỷ','Richard Dawkins','Khoa học','Giới thiệu góc nhìn tiến hóa từ cấp độ gen để giải thích cạnh tranh, hợp tác và hành vi sinh vật.'),
+('BS-114','Lược sử vạn vật','Bill Bryson','Khoa học','Những câu chuyện về các khám phá đã định hình hiểu biết của chúng ta về Trái Đất và sự sống.'),
+('BS-115','Việt Nam sử lược','Trần Trọng Kim','Lịch sử','Khái lược các thời kỳ lịch sử Việt Nam qua triều đại, nhân vật và biến cố.'),
+('BS-116','Những ngã tư và những cột đèn','Trần Dần','Văn học','Một tiểu thuyết về ký ức, lựa chọn và những góc khuất của đời sống Hà Nội sau chiến tranh.'),
+('BS-117','Guns, Germs, and Steel','Jared Diamond','Lịch sử','Khảo sát vai trò của địa lý, cây trồng và vật nuôi trong lịch sử phát triển của các xã hội.'),
+('BS-118','The Design of Everyday Things','Don Norman','Công nghệ','Phân tích cách thiết kế đồ vật và giao diện giúp người dùng hiểu hành động nào có thể thực hiện.'),
+('BS-119','Grokking Algorithms','Aditya Bhargava','Công nghệ','Dẫn nhập trực quan về tìm kiếm, sắp xếp, đồ thị và cách so sánh chi phí của thuật toán.'),
+('BS-120','Designing Data-Intensive Applications','Martin Kleppmann','Công nghệ','Trình bày các đánh đổi khi thiết kế hệ thống lưu trữ, sao chép và xử lý dữ liệu phân tán.'),
+('BS-121','Refactoring','Martin Fowler','Công nghệ','Hướng dẫn cải thiện cấu trúc mã nguồn qua từng thay đổi nhỏ trong khi bảo toàn hành vi chương trình.'),
+('BS-122','Atomic Habits','James Clear','Kinh tế & Kỹ năng','Giới thiệu cách thiết kế môi trường và xây dựng thói quen bằng những thay đổi nhỏ lặp lại hằng ngày.'),
+('BS-123','Deep Work','Cal Newport','Kinh tế & Kỹ năng','Khám phá các cách tổ chức thời gian và giảm xao nhãng khi thực hiện công việc đòi hỏi tập trung.'),
+('BS-124','The Psychology of Money','Morgan Housel','Kinh tế & Kỹ năng','Các câu chuyện ngắn phân tích ảnh hưởng của trải nghiệm, tâm lý và thời gian đến quyết định tài chính.');
+
+START TRANSACTION;
+INSERT INTO authors(name)
+SELECT DISTINCT s.author_name FROM seed_reading_list s
+WHERE NOT EXISTS (SELECT 1 FROM authors a WHERE a.name = s.author_name);
+
+INSERT INTO books(title, author_id, category_id, description)
+SELECT s.title, a.id, c.id, s.synopsis
+FROM seed_reading_list s
+JOIN (SELECT name, MIN(id) AS id FROM authors GROUP BY name) a ON a.name = s.author_name
+JOIN categories c ON c.name = s.category_name
+WHERE NOT EXISTS (SELECT 1 FROM books b WHERE b.title = s.title AND b.author_id = a.id);
+
+INSERT INTO book_copies(book_id, barcode)
+SELECT MIN(b.id), CONCAT(s.stock_code, '-', n.copy_no)
+FROM seed_reading_list s
+JOIN authors a ON a.name = s.author_name
+JOIN books b ON b.author_id = a.id AND b.title = s.title
+CROSS JOIN (SELECT 1 AS copy_no UNION ALL SELECT 2) n
+WHERE NOT EXISTS (SELECT 1 FROM book_copies bc WHERE bc.barcode = CONCAT(s.stock_code, '-', n.copy_no))
+GROUP BY s.stock_code, n.copy_no;
+COMMIT;
+DROP TEMPORARY TABLE seed_reading_list;

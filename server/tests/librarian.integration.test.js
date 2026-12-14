@@ -69,10 +69,13 @@ test('librarian inventory, competing checkouts, return and review moderation', {
     const { data } = await request('POST', '/borrows', token, { book_id: bookId, pickup_date: date }, 201)
     return data.id
   }))
+  const earliest = Math.min(...loans)
+  await staff('PATCH', `/borrows/${Math.max(...loans)}/approve`, { copy_id: copyId }, 409)
   const approvals = await Promise.all(loans.map(id => request('PATCH', `/borrows/${id}/approve`, librarian,
     { copy_id: copyId })))
   assert.deepEqual(approvals.map(r => r.status).sort(), [200, 409])
   const winner = approvals.findIndex(r => r.status === 200)
+  assert.equal(loans[winner], earliest)
   await staff('PATCH', '/copies/' + copyId, { status: 'available' }, 409)
   await staff('PATCH', `/borrows/${loans[1 - winner]}/reject`, { reject_reason: 'No available copy' })
   const loanPath = '/borrows/' + loans[winner]
@@ -84,6 +87,7 @@ test('librarian inventory, competing checkouts, return and review moderation', {
   await staff('PATCH', loanPath + '/return', { copy_status: 'available' }, 409)
   await staff('PATCH', loanPath + '/pickup', { phone: '123', address: '' }, 400)
   const contact = { phone: '0912345678', address: 'Test address' }
+  await staff('PATCH', loanPath + '/pickup', { address: contact.address }, 400)
   await staff('PATCH', loanPath + '/pickup', contact)
   await staff('PATCH', loanPath + '/pickup', contact, 409)
   const [[receipt]] = await pool.execute(

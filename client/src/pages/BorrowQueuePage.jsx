@@ -56,6 +56,7 @@ export default function BorrowQueuePage() {
   const [selectedCopyId, setSelectedCopyId] = useState('')
   const [pickupTarget, setPickupTarget] = useState(null)
   const [pickupAddress, setPickupAddress] = useState('')
+  const [pickupPhone, setPickupPhone] = useState('')
   const [actionError, setActionError] = useState('')
   const [busy, setBusy] = useState(false)
 
@@ -135,6 +136,7 @@ export default function BorrowQueuePage() {
 
   const openPickupModal = (rec) => {
     setPickupTarget(rec)
+    setPickupPhone(rec.reader_phone?.trim() || '')
     setPickupAddress('')
     setActionError('')
   }
@@ -143,6 +145,10 @@ export default function BorrowQueuePage() {
     e.preventDefault()
     if (busy) return
     const trimmedAddress = pickupAddress.trim()
+    if (!pickupPhone.trim()) {
+      setActionError('Vui lòng nhập số điện thoại của bạn đọc.')
+      return
+    }
     if (!trimmedAddress) {
       setActionError('Vui lòng nhập địa chỉ do bạn đọc cung cấp.')
       return
@@ -151,7 +157,7 @@ export default function BorrowQueuePage() {
     setActionError('')
     try {
       await borrowService.confirmPickup(pickupTarget.id, {
-        ...(pickupTarget?.reader_phone ? { phone: pickupTarget.reader_phone } : {}),
+        phone: pickupPhone.trim(),
         address: trimmedAddress,
       })
       setPickupTarget(null)
@@ -462,10 +468,9 @@ export default function BorrowQueuePage() {
               <div className="meta-item__value">{pickupTarget?.user_name}</div>
             </div>
             <div>
-              <div className="meta-item__label">Đầu sách · Mã vạch</div>
-              <div className="meta-item__value">
-                {pickupTarget?.book_title} · <span className="mono">{pickupTarget?.copy_barcode}</span>
-              </div>
+              <div className="meta-item__label">Đầu sách</div>
+              <div className="meta-item__value">{pickupTarget?.book_title}</div>
+              <div className="text-xs text-muted">Mã vạch <span className="mono">{pickupTarget?.copy_barcode}</span></div>
             </div>
           </div>
 
@@ -476,10 +481,10 @@ export default function BorrowQueuePage() {
             </div>
           ) : null}
 
+          <div className="pickup-contact-fields">
           <FormField
             id="pickup-email"
-            label="Gmail"
-            hint="Tự động lấy từ tài khoản bạn đọc tạo phiếu mượn."
+            label="Email bạn đọc"
           >
             <input
               id="pickup-email"
@@ -493,16 +498,21 @@ export default function BorrowQueuePage() {
           <FormField
             id="pickup-phone"
             label="Số điện thoại"
-            hint="Tự động lấy từ thông tin tài khoản bạn đọc tạo phiếu mượn."
+            required
           >
             <input
               id="pickup-phone"
               className="field__input"
               type="tel"
-              value={pickupTarget?.reader_phone || 'Chưa cập nhật'}
-              readOnly
+              value={pickupPhone}
+              onChange={e => setPickupPhone(e.target.value)}
+              readOnly={Boolean(pickupTarget?.reader_phone?.trim())}
+              placeholder="Nhập số điện thoại"
+              maxLength={20}
+              required
             />
           </FormField>
+          </div>
 
           <FormField
             id="pickup-address"

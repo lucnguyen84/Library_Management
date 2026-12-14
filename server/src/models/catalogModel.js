@@ -1,3 +1,4 @@
+import { MAX_ACTIVE_LOANS } from '../config/loanPolicy.js'
 import { pool } from '../config/db.js'
 
 const ENRICHED_BOOK_SELECT = `
@@ -217,7 +218,7 @@ export function createCatalogModel(dbPool = pool) {
       const summaryRow = summaryRows[0]
       return {
         activeLoansCount: Number(summaryRow?.active_count || 0),
-        maxActiveLoans: 3,
+        maxActiveLoans: MAX_ACTIVE_LOANS,
         hasOverdue: Number(summaryRow?.overdue_count || 0) > 0,
         activeLoanForBook: activeBookRows[0] || null,
         canReview: returnedRows.length > 0,
