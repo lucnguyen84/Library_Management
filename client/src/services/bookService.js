@@ -1,11 +1,11 @@
 import { apiRequest } from './apiClient'
 
 export const bookService = {
-  getBooks(params) {
-    return apiRequest('/books', { params })
+  getBooks(params, signal) {
+    return apiRequest('/books', { params, signal })
   },
-  getBookDetail(id) {
-    return apiRequest(`/books/${id}`)
+  getBookDetail(id, signal) {
+    return apiRequest(`/books/${id}`, { signal })
   },
   createBook(payload) {
     return apiRequest('/books', { method: 'POST', body: payload })
@@ -17,8 +17,8 @@ export const bookService = {
     return apiRequest(`/books/${id}`, { method: 'DELETE' })
   },
 
-  getCopies(params) {
-    return apiRequest('/copies', { params })
+  getCopies(params, signal) {
+    return apiRequest('/copies', { params, signal })
   },
   getBookCopies(bookId) {
     return apiRequest(`/books/${bookId}/copies`)
@@ -30,8 +30,8 @@ export const bookService = {
     return apiRequest(`/copies/${copyId}`, { method: 'PATCH', body: payload })
   },
 
-  getAuthors() {
-    return apiRequest('/authors')
+  getAuthors(signal) {
+    return apiRequest('/authors', { signal })
   },
   createAuthor(payload) {
     return apiRequest('/authors', { method: 'POST', body: payload })
@@ -43,8 +43,8 @@ export const bookService = {
     return apiRequest(`/authors/${id}`, { method: 'DELETE' })
   },
 
-  getCategories() {
-    return apiRequest('/categories')
+  getCategories(signal) {
+    return apiRequest('/categories', { signal })
   },
   createCategory(payload) {
     return apiRequest('/categories', { method: 'POST', body: payload })

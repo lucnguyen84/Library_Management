@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useState } from 'react'
+import React, { useCallback, useState } from 'react'
+import useResource from '../hooks/useResource'
 import Pagination, { usePagination } from '../components/ui/Pagination'
 import {
   MagnifyingGlass,
@@ -39,9 +40,6 @@ export default function UserManagementPage() {
   const [search, setSearch] = useState('')
   const [roleFilter, setRoleFilter] = useState('')
   const [statusFilter, setStatusFilter] = useState('')
-  const [users, setUsers] = useState([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState('')
 
   const [createOpen, setCreateOpen] = useState(false)
   const [form, setForm] = useState(EMPTY_USER)
@@ -49,27 +47,10 @@ export default function UserManagementPage() {
   const [busyId, setBusyId] = useState(null)
   const [creating, setCreating] = useState(false)
 
-  const loadUsers = useCallback(async () => {
-    setLoading(true)
-    setError('')
-    try {
-      const res = await userService.getUsers({
-        search,
-        role: roleFilter,
-        status: statusFilter,
-      })
-      setUsers(res.items || [])
-    } catch (err) {
-      setError(err.message || 'Không thể tải danh sách tài khoản.')
-    } finally {
-      setLoading(false)
-    }
-  }, [search, roleFilter, statusFilter])
-
-  useEffect(() => {
-    const t = setTimeout(() => loadUsers(), 160)
-    return () => clearTimeout(t)
-  }, [loadUsers])
+  const fetchData = useCallback(signal =>
+    userService.getUsers({ search, role: roleFilter, status: statusFilter }, signal), [search, roleFilter, statusFilter])
+  const { data, loading, error, reload: loadUsers } = useResource(fetchData, 'Không thể tải danh sách tài khoản.', 160)
+  const users = data?.items || []
 
   const openCreateModal = () => {
     setForm(EMPTY_USER)

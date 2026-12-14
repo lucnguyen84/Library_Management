@@ -6,7 +6,7 @@ import { authService } from '../services/authService'
 import { ROLE_META, USER_STATUS_META, formatDate } from '../utils/formatters'
 import { validatePassword, validatePhone, validateRequired, hasErrors } from '../utils/validators'
 import FormField from '../components/ui/FormField'
-import PasswordInput from '../components/ui/PasswordInput'
+import { GuidedPasswordInput } from '../components/ui/PasswordInput'
 import Button from '../components/ui/Button'
 import Badge from '../components/ui/Badge'
 
@@ -55,6 +55,14 @@ export default function ProfilePage() {
     } finally {
       setSavingProfile(false)
     }
+  }
+
+  const updatePasswordField = (field, value) => {
+    setPwForm(prev => ({ ...prev, [field]: value }))
+    setPwErrors(prev => ({
+      ...prev, [field]: '',
+      ...(field === 'new_password' && { confirm_password: '' }),
+    }))
   }
 
   const handleChangePassword = async (e) => {
@@ -154,10 +162,7 @@ export default function ProfilePage() {
         </div>
 
         <div className="card card--padded">
-          <h2 style={{ marginBottom: 'var(--space-2)' }}>Đổi mật khẩu</h2>
-          <p className="text-sm text-muted" style={{ marginBottom: 'var(--space-4)' }}>
-            Sử dụng mật khẩu mạnh từ 6 ký tự trở lên để bảo vệ tài khoản thư viện.
-          </p>
+          <h2 style={{ marginBottom: 'var(--space-4)' }}>Đổi mật khẩu</h2>
 
           <form className="form-stack" onSubmit={handleChangePassword} noValidate>
             <FormField
@@ -166,22 +171,22 @@ export default function ProfilePage() {
               required
               error={pwErrors.current_password}
             >
-              <PasswordInput
+              <GuidedPasswordInput
                 id="pw-current"
                 autoComplete="current-password"
                 hasError={Boolean(pwErrors.current_password)}
                 value={pwForm.current_password}
-                onChange={(e) => setPwForm((p) => ({ ...p, current_password: e.target.value }))}
+                onChange={(e) => updatePasswordField('current_password', e.target.value)}
               />
             </FormField>
 
             <FormField id="pw-new" label="Mật khẩu mới" required error={pwErrors.new_password}>
-              <PasswordInput
+              <GuidedPasswordInput
                 id="pw-new"
                 autoComplete="new-password"
                 hasError={Boolean(pwErrors.new_password)}
                 value={pwForm.new_password}
-                onChange={(e) => setPwForm((p) => ({ ...p, new_password: e.target.value }))}
+                onChange={(e) => updatePasswordField('new_password', e.target.value)}
               />
             </FormField>
 
@@ -191,12 +196,13 @@ export default function ProfilePage() {
               required
               error={pwErrors.confirm_password}
             >
-              <PasswordInput
+              <GuidedPasswordInput
                 id="pw-confirm"
+                confirmWith={pwForm.new_password}
                 autoComplete="new-password"
                 hasError={Boolean(pwErrors.confirm_password)}
                 value={pwForm.confirm_password}
-                onChange={(e) => setPwForm((p) => ({ ...p, confirm_password: e.target.value }))}
+                onChange={(e) => updatePasswordField('confirm_password', e.target.value)}
               />
             </FormField>
 

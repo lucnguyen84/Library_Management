@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useState } from 'react'
+import React, { useCallback, useState } from 'react'
+import useResource from '../hooks/useResource'
 import Pagination, { usePagination } from '../components/ui/Pagination'
 import { Link } from 'react-router-dom'
 import { MagnifyingGlass, Eye, EyeSlash } from '@phosphor-icons/react'
@@ -16,32 +17,16 @@ export default function ReviewModerationPage() {
   const toast = useToast()
   const [statusFilter, setStatusFilter] = useState('')
   const [search, setSearch] = useState('')
-  const [reviews, setReviews] = useState([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState('')
 
   const [target, setTarget] = useState(null)
   const [reason, setReason] = useState('')
   const [reasonError, setReasonError] = useState('')
   const [busy, setBusy] = useState(false)
 
-  const loadReviews = useCallback(async () => {
-    setLoading(true)
-    setError('')
-    try {
-      const res = await reviewService.getAllReviews({ status: statusFilter, search })
-      setReviews(res.items || [])
-    } catch (err) {
-      setError(err.message || 'Không thể tải danh sách đánh giá.')
-    } finally {
-      setLoading(false)
-    }
-  }, [statusFilter, search])
-
-  useEffect(() => {
-    const t = setTimeout(() => loadReviews(), 160)
-    return () => clearTimeout(t)
-  }, [loadReviews])
+  const fetchData = useCallback(signal =>
+    reviewService.getAllReviews({ status: statusFilter, search }, signal), [statusFilter, search])
+  const { data, loading, error, reload: loadReviews } = useResource(fetchData, 'Không thể tải danh sách đánh giá.', 160)
+  const reviews = data?.items || []
 
   const openModeration = (rev) => {
     setTarget(rev)
@@ -84,10 +69,6 @@ export default function ReviewModerationPage() {
         <div>
           <div className="page-header__eyebrow">Kiểm duyệt nội dung</div>
           <h1>Kiểm duyệt đánh giá bạn đọc</h1>
-          <p className="page-header__desc">
-            Ẩn hoặc hiện lại đánh giá kèm lý do minh bạch. Chỉ những đánh giá đang hiển thị mới được tính vào điểm trung
-            bình của đầu sách.
-          </p>
         </div>
       </section>
 

@@ -10,8 +10,8 @@ export const reviewService = {
   deleteReview(id) {
     return apiRequest(`/reviews/${id}`, { method: 'DELETE' })
   },
-  getAllReviews(params) {
-    return apiRequest('/reviews', { params })
+  getAllReviews(params, signal) {
+    return apiRequest('/reviews', { params, signal })
   },
   moderateReview(id, payload) {
     return apiRequest(`/reviews/${id}/moderate`, { method: 'PATCH', body: payload })

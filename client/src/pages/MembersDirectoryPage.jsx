@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useState } from 'react'
+import React, { useCallback, useState } from 'react'
+import useResource from '../hooks/useResource'
 import Pagination, { usePagination } from '../components/ui/Pagination'
 import { MagnifyingGlass, WarningCircle } from '@phosphor-icons/react'
 import { userService } from '../services/userService'
@@ -9,27 +10,11 @@ import { EmptyState, ErrorState, TableSkeleton } from '../components/ui/StateVie
 export default function MembersDirectoryPage() {
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState('')
-  const [members, setMembers] = useState([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState('')
 
-  const loadMembers = useCallback(async () => {
-    setLoading(true)
-    setError('')
-    try {
-      const res = await userService.getUsers({ search, status: statusFilter })
-      setMembers(res.items || [])
-    } catch (err) {
-      setError(err.message || 'Không thể tải danh sách bạn đọc.')
-    } finally {
-      setLoading(false)
-    }
-  }, [search, statusFilter])
-
-  useEffect(() => {
-    const t = setTimeout(() => loadMembers(), 160)
-    return () => clearTimeout(t)
-  }, [loadMembers])
+  const fetchData = useCallback(signal =>
+    userService.getUsers({ search, status: statusFilter }, signal), [search, statusFilter])
+  const { data, loading, error, reload: loadMembers } = useResource(fetchData, 'Không thể tải danh sách bạn đọc.', 160)
+  const members = data?.items || []
 
   const list = usePagination(members, [search, statusFilter])
 
@@ -39,9 +24,6 @@ export default function MembersDirectoryPage() {
         <div>
           <div className="page-header__eyebrow">Danh bạ bạn đọc</div>
           <h1>Danh sách bạn đọc</h1>
-          <p className="page-header__desc">
-            Tra cứu thông tin liên hệ, số phiếu đang mở và tình trạng sách quá hạn của các tài khoản bạn đọc.
-          </p>
         </div>
       </section>
 

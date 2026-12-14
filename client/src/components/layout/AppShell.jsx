@@ -1,5 +1,6 @@
-import React, { useMemo, useState } from 'react'
+import React, { Suspense, useMemo, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { TableSkeleton } from '../ui/StateViews'
 import ReadingAssistant from '../ReadingAssistant'
 import LibraryFooter from './LibraryFooter'
 import {
@@ -130,7 +131,7 @@ export default function AppShell() {
             </span>
             <span>
               <span className="brand__title">Thư viện Cộng đồng</span>
-              <span className="brand__subtitle">Tra cứu &amp; Lưu thông sách</span>
+              <span className="brand__subtitle">Không gian tri thức cho mọi người</span>
             </span>
           </Link>
 
@@ -249,7 +250,9 @@ export default function AppShell() {
         )}
 
         <main id="main-content" className="main-content">
-          <Outlet />
+          <Suspense fallback={<TableSkeleton rows={4} />}>
+            <Outlet />
+          </Suspense>
         </main>
       </div>
 

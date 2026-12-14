@@ -1,306 +1,218 @@
-import React, { useCallback, useEffect, useState } from 'react'
-import Pagination, { usePagination } from '../components/ui/Pagination'
+import React, { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
-  Clock,
-  BookOpen,
-  WarningCircle,
-  CheckCircle,
-  Users,
-  UserPlus,
-  Archive,
+  BookOpen, Books, Users, User, Clock, BookBookmark, Warning, CheckCircle,
+  WarningCircle, XCircle, ArrowRight, Hourglass, UserPlus,
 } from '@phosphor-icons/react'
-import { statsService } from '../services/statsService'
 import { useAuth } from '../context/AuthContext'
-import { ROLE_META, USER_STATUS_META, formatDate } from '../utils/formatters'
-import Badge from '../components/ui/Badge'
-import { EmptyState, ErrorState, TableSkeleton } from '../components/ui/StateViews'
+import { statsService } from '../services/statsService'
+import { formatDate, formatDateTime, toInputDate, ROLE_META } from '../utils/formatters'
+import { ErrorState, TableSkeleton } from '../components/ui/StateViews'
+import Pagination, { usePagination } from '../components/ui/Pagination'
+import '../styles/statistics.css'
 
-function MetricBar({ label, value, max, tone = 'primary' }) {
-  const pct = max > 0 ? Math.round((value / max) * 100) : 0
-  return (
-    <div className="bar-row">
-      <div className="bar-row__label">
-        <span>{label}</span>
-        <strong>
-          {value} <span className="text-xs text-muted">({pct}%)</span>
-        </strong>
-      </div>
-      <div className="bar-track" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
-        <div
-          className={`bar-fill ${tone !== 'primary' ? `bar-fill--${tone}` : ''}`}
-          style={{ width: `${pct}%` }}
-        />
+const colors = ['#824738', '#737cc2', '#6aaf92', '#edb456', '#e68181', '#548baa', '#b68aac']
+const stockTypes = [
+  ['available', 'Sẵn sàng', '#62ad86'], ['borrowed', 'Đang cho mượn', '#698bc5'],
+  ['reserved', 'Đang giữ', '#b4a4d2'], ['damaged', 'Hư hỏng', '#eeac4a'], ['lost', 'Bị mất', '#df6864'],
+]
+
+function Metric({ icon: Icon, label, value, tone, note }) {
+  return <div className="report-metric">
+    <span className={'report-icon ' + tone}><Icon size={24} weight="duotone" /></span>
+    <div><span>{label}</span><strong>{value}</strong>{note && <small>{note}</small>}</div>
+  </div>
+}
+
+function ReportTable({ title, columns, rows, action }) {
+  return <section className="report-panel">
+    <header><h2>{title}</h2>{action}</header>
+    <div className="report-scroll">
+      <table aria-label={title}>
+        <thead><tr>{columns.map(col => <th key={col}>{col}</th>)}</tr></thead>
+        <tbody>{rows.map(([id, ...cells]) => <tr key={id}>
+          {cells.map((cell, i) => <td key={columns[i]}>{cell}</td>)}
+        </tr>)}</tbody>
+      </table>
+      {!rows.length && <p className="report-empty">Chưa có dữ liệu</p>}
+    </div>
+  </section>
+}
+
+function Distribution({ title, items, total, bars = false }) {
+  const list = usePagination(items)
+  let offset = 0
+  const stops = items.map(({ color, count }) => {
+    const from = offset
+    offset += count * 100 / (total || 1)
+    return color + ' ' + from + '% ' + offset + '%'
+  })
+  return <section className="report-panel">
+    <h2>{title}</h2>
+    <div className="report-distribution">
+      {!bars && <div className="report-ring" style={{ background: total ? 'conic-gradient(' + stops.join(',') + ')' : undefined }}>
+        <div><strong>{total}</strong><small>Bản sách</small></div>
+      </div>}
+      <div className="report-key">
+        {list.items.map(({ name, count, color, borrowCount }) => {
+          const percent = Math.round(1000 * count / (total || 1)) / 10
+          return <div key={name} title={borrowCount == null ? name : name + ' · ' + borrowCount + ' lượt mượn trong kỳ'}>
+            {!bars && <i style={{ background: color }} />}
+            <span>{name}</span>
+            <b>{count} ({percent}%)</b>
+            {bars && <div className="report-track"><div style={{ width: percent + '%' }} /></div>}
+          </div>
+        })}
       </div>
     </div>
-  )
+    <Pagination list={list} label={title} />
+  </section>
+}
+
+function monthsInRange(start, end, operations) {
+  const rows = []
+  const loans = new Map(operations.monthlyLoans.map(item => [item.month, item.count]))
+  const returns = new Map(operations.monthlyReturns.map(item => [item.month, item.count]))
+  const date = new Date(start.slice(0, 7) + '-01T00:00:00Z')
+  while (date.toISOString().slice(0, 7) <= end.slice(0, 7)) {
+    const month = date.toISOString().slice(0, 7)
+    rows.push({ month, loans: loans.get(month) || 0, returns: returns.get(month) || 0 })
+    date.setUTCMonth(date.getUTCMonth() + 1)
+  }
+  return rows
+}
+
+function Activity({ months }) {
+  const max = Math.max(4, ...months.flatMap(m => [m.loans, m.returns]))
+  const step = Math.ceil(max / 4)
+  const x = i => months.length === 1 ? 180 : 32 + i * 304 / (months.length - 1)
+  const y = value => 148 - value * 32 / step
+  return <section className="report-panel">
+    <h2>Mượn và trả sách theo tháng</h2>
+    <div className="report-series"><span>Lượt mượn</span><span>Lượt trả</span></div>
+    <svg viewBox="0 0 360 180" role="img" aria-label={months.map(m => `${m.month} mượn ${m.loans}, trả ${m.returns}`).join('. ')}>
+      {[0, 1, 2, 3, 4].map(n => <g key={n}>
+        <text x="22" y={y(n * step) + 4} textAnchor="end">{n * step}</text>
+        <line x1="32" x2="336" y1={y(n * step)} y2={y(n * step)} stroke="#eee7de" />
+      </g>)}
+      {['loans', 'returns'].map((key, index) => <g key={key} fill={index ? '#efa125' : '#824738'}>
+        <polyline fill="none" stroke={index ? '#efa125' : '#824738'} strokeWidth="2"
+          points={months.map((m, i) => x(i) + ',' + y(m[key])).join(' ')} />
+        {months.map((m, i) => <circle key={m.month} cx={x(i)} cy={y(m[key])} r="3.2">
+          <title>{m.month} · {m.loans} lượt mượn · {m.returns} lượt trả</title>
+        </circle>)}
+      </g>)}
+      {months.map((m, i) => i % Math.ceil(months.length / 12) === 0 &&
+        <text key={m.month} textAnchor="middle" x={x(i)} y="170">
+          {months.length > 12 ? m.month.slice(5) + '/' + m.month.slice(2, 4) : 'T' + Number(m.month.slice(5))}
+        </text>)}
+    </svg>
+  </section>
 }
 
 export default function StatisticsPage() {
   const { user } = useAuth()
+  const today = toInputDate()
+  const [period, setPeriod] = useState({ start: today.slice(0, 4) + '-01-01', end: today })
   const [data, setData] = useState(null)
-  const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
-
-  const loadStats = useCallback(async () => {
-    setLoading(true)
-    setError('')
-    try {
-      const res = await statsService.getOverview()
-      setData(res)
-    } catch (err) {
-      setError(err.message || 'Không thể tải báo cáo thống kê.')
-    } finally {
-      setLoading(false)
-    }
-  }, [user?.id, user?.role])
-
+  const valid = period.start >= '1000-01-01' && period.start <= period.end && period.end <= today
   useEffect(() => {
-    loadStats()
-  }, [loadStats])
+    let current = true
+    setData(null)
+    setError('')
+    const controller = new AbortController()
+    if (valid) statsService.getOverview(period, controller.signal)
+      .then(result => { if (current) setData(result) })
+      .catch(err => { if (current) setError(err.message) })
+    return () => {
+      current = false
+      controller.abort()
+    }
+  }, [period, valid, user.id, user.role])
 
-  const overdueList = usePagination(data?.operations.overdueRecords || [], [user?.id])
-  const categoryList = usePagination(data?.operations.categoryDistribution || [], [user?.id])
+  const admin = user.role === 'admin'
+  const o = data?.operations
+  const accounts = admin ? data?.accounts : null
+  const overdue = usePagination(o?.overdueRecords || [], [user.id])
+  const months = o && valid ? monthsInRange(period.start, period.end, o) : []
+  const stock = o?.copyBreakdown
+  const metrics = o ? [
+    ['Phiếu chờ duyệt', o.pendingCount, Clock, 'gold'],
+    ['Đang cho mượn', o.borrowingCount, BookBookmark, 'blue'],
+    ['Phiếu quá hạn', o.overdueCount, Warning, 'red'],
+    ['Đã trả trong kỳ', months.reduce((sum, m) => sum + m.returns, 0), CheckCircle, 'green'],
+  ] : []
+  const overview = accounts ? [
+    ['Tổng đầu sách', o.totalBooks, BookOpen, 'brown'],
+    ['Tổng bản sách', stock.total, Books, 'gold'],
+    ['Bạn đọc', accounts.byRole.member, Users, 'green'],
+    ['Thủ thư', accounts.byRole.librarian, User, 'blue'],
+    metrics[2],
+  ] : []
+  const details = accounts ? [metrics[0], ['Chờ nhận', stock.reserved, Hourglass, 'blue'], metrics[1], metrics[3],
+    ['Sách hư hỏng', stock.damaged, WarningCircle, 'gold'], ['Sách bị mất', stock.lost, XCircle, 'red']] : metrics
+  const renderMetric = ([label, value, icon, tone]) => <Metric key={label} {...{ label, value, icon, tone }} />
+  const overdueTable = <div>
+    <ReportTable title="Phiếu quá hạn cần xử lý" columns={['Bạn đọc', 'Đầu sách', 'Hạn trả', 'Quá hạn']}
+      action={<Link to="/librarian/borrows" aria-label="Mở danh sách phiếu"><ArrowRight size={17} /></Link>}
+      rows={overdue.items.map(r => [r.id, <span title={r.user_email}>{r.user_name}</span>,
+        <Link to={`/books/${r.book_id}`} title={r.copy_barcode}>{r.book_title}</Link>, formatDate(r.due_date),
+        <span className="report-tag red">{r.daysLate} ngày</span>])} />
+    <Pagination list={overdue} label="phiếu quá hạn" />
+  </div>
 
-  if (loading) return <TableSkeleton rows={6} />
-  if (error || !data) return <ErrorState message={error} onRetry={loadStats} />
-
-  const { operations, accounts } = data
-  const copyTotal = operations.copyBreakdown.total || 1
-  const maxCatBooks = Math.max(1, ...operations.categoryDistribution.map((c) => c.bookCount))
-
-  return (
-    <div className="form-stack" style={{ gap: 'var(--space-6)' }}>
-      <section className="page-header" style={{ marginBottom: 0 }}>
-        <div>
-          <div className="page-header__eyebrow">Báo cáo &amp; Tổng quan</div>
-          <h1>Thống kê hoạt động thư viện</h1>
-          <p className="page-header__desc">
-            {user?.role === 'admin'
-              ? 'Tổng quan nghiệp vụ lưu thông sách, tình trạng kho và cơ cấu tài khoản người dùng toàn hệ thống.'
-              : 'Theo dõi tình hình phiếu chờ duyệt, đang mượn, quá hạn và phân bổ bản sao vật lý trong kho.'}
-          </p>
-        </div>
-      </section>
-
-      {/* Operational KPI cards */}
-      <section aria-label="Chỉ số nghiệp vụ mượn trả">
-        <div className="stats-grid">
-          <div className="stat-card">
-            <div className="stat-card__top">
-              <span>Phiếu chờ duyệt</span>
-              <Clock size={18} color="var(--color-warning)" aria-hidden="true" />
-            </div>
-            <div className="stat-card__value">{operations.pendingCount}</div>
-            <div className="stat-card__sub">Đang chờ thủ thư xử lý tại quầy</div>
-          </div>
-
-          <div className="stat-card">
-            <div className="stat-card__top">
-              <span>Đang cho mượn</span>
-              <BookOpen size={18} color="var(--color-info)" aria-hidden="true" />
-            </div>
-            <div className="stat-card__value">{operations.borrowingCount}</div>
-            <div className="stat-card__sub">Bao gồm cả phiếu quá hạn chưa trả</div>
-          </div>
-
-          <div className="stat-card">
-            <div className="stat-card__top">
-              <span>Phiếu quá hạn</span>
-              <WarningCircle size={18} color="var(--color-danger)" aria-hidden="true" />
-            </div>
-            <div
-              className="stat-card__value"
-              style={{ color: operations.overdueCount > 0 ? 'var(--color-danger)' : undefined }}
-            >
-              {operations.overdueCount}
-            </div>
-            <div className="stat-card__sub">Cần nhắc bạn đọc hoàn trả sớm</div>
-          </div>
-
-          <div className="stat-card">
-            <div className="stat-card__top">
-              <span>Lượt trả hoàn tất</span>
-              <CheckCircle size={18} color="var(--color-success)" aria-hidden="true" />
-            </div>
-            <div className="stat-card__value">{operations.returnedCount}</div>
-            <div className="stat-card__sub">Tổng số đầu sách: {operations.totalBooks}</div>
-          </div>
-        </div>
-      </section>
-
-      {/* Copy breakdown + Category distribution */}
-      <div className="two-col-grid">
-        <section className="card card--padded form-stack">
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-            <h2>Tình trạng bản sao vật lý</h2>
-            <Badge tone="neutral" icon={<Archive size={13} />}>
-              Tổng {operations.copyBreakdown.total} cuốn
-            </Badge>
-          </div>
-          <div className="form-stack" style={{ gap: 'var(--space-3)' }}>
-            <MetricBar label="Sẵn sàng cho mượn (available)" value={operations.copyBreakdown.available} max={copyTotal} tone="success" />
-            <MetricBar label="Đang giữ chờ nhận" value={operations.copyBreakdown.reserved || 0} max={copyTotal} tone="accent" />
-            <MetricBar label="Đang cho mượn (borrowed)" value={operations.copyBreakdown.borrowed} max={copyTotal} tone="primary" />
-            <MetricBar label="Hư hỏng (damaged)" value={operations.copyBreakdown.damaged} max={copyTotal} tone="accent" />
-            <MetricBar label="Mất sách (lost)" value={operations.copyBreakdown.lost} max={copyTotal} tone="danger" />
-          </div>
-        </section>
-
-        <section className="card card--padded form-stack">
-          <h2>Phân bổ theo thể loại</h2>
-          <div className="form-stack" style={{ gap: 'var(--space-3)' }}>
-            {categoryList.items.map((cat) => (
-              <MetricBar
-                key={cat.id}
-                label={`${cat.name} (${cat.borrowCount} lượt mượn)`}
-                value={cat.bookCount}
-                max={maxCatBooks}
-                tone="primary"
-              />
-            ))}
-          </div>
-          <Pagination list={categoryList} label="phân bổ theo thể loại" />
-        </section>
+  return <div className="report">
+    <header className="report-header">
+      <div><h1>{admin ? 'Tổng quan hệ thống' : 'Tổng quan nghiệp vụ'}</h1>
+        {o && <small>Cập nhật lúc {formatDateTime(o.updatedAt)}</small>}</div>
+      <div className="report-dates">
+        {['start', 'end'].map(key => <label key={key}>{key === 'start' ? 'Từ ngày' : 'Đến ngày'}
+          <input type="date" max={today} min="1000-01-01" value={period[key]}
+            onChange={e => setPeriod({ ...period, [key]: e.target.value })} />
+        </label>)}
       </div>
-
-      {/* Overdue spotlight */}
-      <section className="card">
-        <div className="card__header">
-          <div>
-            <h2>Danh sách phiếu đang quá hạn ({operations.overdueRecords.length})</h2>
-            <p className="text-xs text-muted">Các phiếu đang mượn có hạn trả trước ngày hôm nay.</p>
-          </div>
-          <Link to="/librarian/borrows" className="btn btn--secondary btn--sm">
-            Mở màn hình mượn trả
-          </Link>
+    </header>
+    {!valid ? <p role="alert">Chọn khoảng ngày hợp lệ đến hôm nay.</p>
+      : error ? <ErrorState message={error} onRetry={() => setPeriod({ ...period })} />
+      : !o ? <TableSkeleton rows={6} /> : <>
+        {accounts && <div className="report-grid report-main">{overview.map(renderMetric)}</div>}
+        <div className={'report-grid ' + (admin ? 'report-secondary' : 'report-main')}>{details.map(renderMetric)}</div>
+        <div className="report-panels">
+          {admin ? <Activity months={months} /> : <Distribution title="Tình trạng sách trong kho" total={stock.total}
+            items={stockTypes.map(([key, name, color]) => ({ name, count: stock[key], color }))} />}
+          <Distribution title="Bản sách theo thể loại" total={stock.total} bars={!admin}
+            items={o.categoryDistribution.map((c, i) => ({ ...c, count: c.copyCount, color: colors[i % colors.length] }))} />
+          {!admin && overdueTable}
+          <ReportTable title="Top 5 sách được mượn trong kỳ" columns={['#', 'Đầu sách', 'Lượt mượn']}
+            rows={o.topBooks.map((b, i) => [b.id, i + 1, <Link to={`/books/${b.id}`}>{b.title}</Link>, b.count])} />
+          {!admin && <>
+            <ReportTable title="Lượt mượn mới nhất trong kỳ" columns={['Bạn đọc', 'Đầu sách', 'Ngày mượn', 'Hạn trả']}
+              rows={o.recentLoans.map(r => [r.id, r.reader, r.title, formatDate(r.eventDate), formatDate(r.dueDate)])} />
+            <ReportTable title="Lượt trả mới nhất trong kỳ" columns={['Bạn đọc', 'Đầu sách', 'Ngày trả', 'Tình trạng']}
+              rows={o.recentReturns.map(r => [r.id, r.reader, r.title, formatDate(r.eventDate),
+                r.eventDate > r.dueDate ? <span className="report-tag red">Trễ hạn</span> : <span className="report-tag green">Đúng hạn</span>])} />
+          </>}
         </div>
-        {operations.overdueRecords.length === 0 ? (
-          <div className="card__body">
-            <EmptyState
-              title="Không có phiếu quá hạn"
-              description="Tất cả sách đang cho mượn đều còn trong thời hạn quy định."
-            />
-          </div>
-        ) : (
-          <div className="table-wrap" style={{ border: 'none', borderRadius: 0 }}>
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th>Bạn đọc</th>
-                  <th>Đầu sách</th>
-                  <th>Mã vạch</th>
-                  <th>Hạn trả</th>
-                </tr>
-              </thead>
-              <tbody>
-                {overdueList.items.map((rec) => (
-                  <tr key={rec.id}>
-                    <td>
-                      <div style={{ fontWeight: 600 }}>{rec.user_name}</div>
-                      <div className="text-xs text-muted">{rec.user_email}</div>
-                    </td>
-                    <td>
-                      <Link to={`/books/${rec.book_id}`} style={{ fontWeight: 600 }}>
-                        {rec.book_title}
-                      </Link>
-                    </td>
-                    <td className="mono">{rec.copy_barcode}</td>
-                    <td style={{ color: 'var(--color-danger)', fontWeight: 600 }}>
-                      {formatDate(rec.due_date)}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-        <Pagination list={overdueList} label="phiếu quá hạn" />
-      </section>
-
-      {/* Admin-only Account Statistics */}
-      {accounts ? (
-        <section className="form-stack" aria-labelledby="admin-account-stats">
-          <div>
-            <div className="page-header__eyebrow">Riêng cho Quản trị viên</div>
-            <h2 id="admin-account-stats">Thống kê tài khoản người dùng</h2>
-          </div>
-
-          <div className="stats-grid">
-            <div className="stat-card">
-              <div className="stat-card__top">
-                <span>Tổng tài khoản</span>
-                <Users size={18} aria-hidden="true" />
+        {accounts && <>
+          <div className="report-accounts">
+            <section className="report-panel">
+              <h2>Quản lý tài khoản</h2>
+              <div className="report-grid">
+                <Metric label="Tổng tài khoản" value={accounts.totalUsers} icon={Users} tone="brown"
+                  note={`${accounts.activeUsers} hoạt động · ${accounts.lockedUsers} bị khóa`} />
+                <Metric label="Mới trong 30 ngày" value={accounts.newLast30Days} icon={UserPlus} tone="gold" />
               </div>
-              <div className="stat-card__value">{accounts.totalUsers}</div>
-              <div className="stat-card__sub">
-                {accounts.activeUsers} hoạt động · {accounts.lockedUsers} bị khóa
-              </div>
-            </div>
-
-            <div className="stat-card">
-              <div className="stat-card__top">
-                <span>Tài khoản mới (30 ngày)</span>
-                <UserPlus size={18} color="var(--color-accent)" aria-hidden="true" />
-              </div>
-              <div className="stat-card__value">{accounts.newLast30Days}</div>
-              <div className="stat-card__sub">Đăng ký hoặc được cấp mới gần đây</div>
-            </div>
-
-            <div className="stat-card">
-              <div className="stat-card__top">
-                <span>Cơ cấu vai trò</span>
-              </div>
-              <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap', marginTop: '0.35rem' }}>
-                <Badge tone="neutral">Bạn đọc: {accounts.byRole.member}</Badge>
-                <Badge tone="info">Thủ thư: {accounts.byRole.librarian}</Badge>
-                <Badge tone="warning">Admin: {accounts.byRole.admin}</Badge>
-              </div>
-            </div>
+              <div className="report-roles">{Object.entries(accounts.byRole).map(([role, count]) =>
+                <span className={'report-tag ' + role} key={role}>{ROLE_META[role].label} · {count}</span>)}</div>
+            </section>
+            <ReportTable title="Tài khoản mới nhất" columns={['Họ tên', 'Email', 'Vai trò', 'Trạng thái', 'Ngày tạo']}
+              action={<Link to="/admin/users">Quản lý tài khoản →</Link>}
+              rows={accounts.recentUsers.map(u => [u.id, u.full_name, u.email,
+                <span className={'report-tag ' + u.role}>{ROLE_META[u.role]?.label}</span>,
+                u.status === 'active' ? 'Hoạt động' : 'Đã khóa', formatDate(u.created_at)])} />
           </div>
-
-          <div className="card">
-            <div className="card__header">
-              <h3>Tài khoản mới nhất</h3>
-              <Link to="/admin/users" className="btn btn--secondary btn--sm">
-                Quản lý tài khoản
-              </Link>
-            </div>
-            <div className="table-wrap" style={{ border: 'none', borderRadius: 0 }}>
-              <table className="data-table">
-                <thead>
-                  <tr>
-                    <th>Họ tên</th>
-                    <th>Email</th>
-                    <th>Vai trò</th>
-                    <th>Trạng thái</th>
-                    <th>Ngày tạo</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {accounts.recentUsers.map((u) => {
-                    const roleMeta = ROLE_META[u.role] || { label: u.role, tone: 'neutral' }
-                    const statusMeta = USER_STATUS_META[u.status] || { label: u.status, tone: 'neutral' }
-                    return (
-                      <tr key={u.id}>
-                        <td style={{ fontWeight: 600 }}>{u.full_name}</td>
-                        <td className="text-sm text-muted">{u.email}</td>
-                        <td>
-                          <Badge tone={roleMeta.tone}>{roleMeta.label}</Badge>
-                        </td>
-                        <td>
-                          <Badge tone={statusMeta.tone}>{statusMeta.label}</Badge>
-                        </td>
-                        <td className="text-sm text-muted">{formatDate(u.created_at)}</td>
-                      </tr>
-                    )
-                  })}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </section>
-      ) : null}
-    </div>
-  )
+        </>}
+      </>}
+  </div>
 }
