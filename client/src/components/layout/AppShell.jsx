@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import ReadingAssistant from '../ReadingAssistant'
+import LibraryFooter from './LibraryFooter'
 import {
   BookOpen,
   Books,
@@ -29,6 +30,7 @@ export default function AppShell() {
   const location = useLocation()
   const isAuthPage = /^\/(login|register|forgot-password)\/*$/i.test(location.pathname)
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
+  const [sidebarOpen, setSidebarOpen] = useState(true)
 
   const navItems = useMemo(() => {
     const items = [
@@ -113,6 +115,15 @@ export default function AppShell() {
 
       <header className="topbar">
         <div className="topbar__inner">
+          {!isAuthPage && (
+            <button type="button" className="btn btn--ghost btn--sm sidebar-toggle"
+              aria-controls="desktop-sidebar" aria-expanded={sidebarOpen}
+              aria-label={sidebarOpen ? 'Ẩn thanh bên' : 'Mở thanh bên'}
+              title={sidebarOpen ? 'Ẩn thanh bên' : 'Mở thanh bên'}
+              onClick={() => setSidebarOpen(open => !open)}>
+              <List size={22} aria-hidden="true" />
+            </button>
+          )}
           <Link to="/" className="brand" onClick={() => setMobileMenuOpen(false)}>
             <span className="brand__mark" aria-hidden="true">
               <BookOpen size={20} weight="fill" />
@@ -220,7 +231,7 @@ export default function AppShell() {
 
       <div className="app-body">
         {!isAuthPage && (
-          <aside className="app-sidebar">
+          <aside className="app-sidebar" id="desktop-sidebar" hidden={!sidebarOpen}>
             <nav className="desktop-nav" aria-label="Điều hướng chính">
               {navItems.map((item) => (
                 <NavLink
@@ -243,13 +254,7 @@ export default function AppShell() {
       </div>
 
       {!isAuthPage && <ReadingAssistant key={user?.id ?? 'guest'} />}
-      <footer className="app-footer">
-        <div className="app-footer__inner">
-          <span>
-            <strong>Hệ thống Quản lý Thư viện</strong> — Tra cứu sách, mượn trả theo mã vạch và kiểm duyệt đánh giá.
-          </span>
-        </div>
-      </footer>
+      <LibraryFooter />
     </div>
   )
 }
