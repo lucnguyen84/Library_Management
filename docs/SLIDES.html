@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Library Management — Mock project</title>
+<style>
+* { box-sizing: border-box; }
+body { margin: 0; background: #102920; color: #f8f3e7; font: 22px/1.45 system-ui, sans-serif; }
+section { min-height: 100vh; max-width: 1350px; margin: auto; padding: 9vh 8vw 100px; display: grid; align-content: center; gap: 18px; }
+section[hidden] { display: none; }
+h1,h2,p,ul { margin: 0; }
+h1 { font: 700 clamp(56px,9vw,130px)/.95 Georgia,serif; max-width: 9ch; }
+h2 { font: 700 clamp(38px,6vw,78px)/1.04 Georgia,serif; }
+strong, .accent { color: #ffd478; }
+p { max-width: 54ch; }
+ul { padding-left: 1.2em; }
+li + li { margin-top: .55em; }
+dl { display: grid; grid-template-columns: minmax(0, 1fr) 2fr; gap: 16px 32px; }
+dt { color: #ffd478; font-weight: 700; }
+dd { margin: 0; }
+nav { position: fixed; right: 20px; bottom: 18px; display: flex; gap: 8px; align-items: center; background: #102920; padding: 8px; }
+button { font: inherit; color: inherit; background: #244639; border: 1px solid #719082; border-radius: 8px; min-width: 46px; cursor: pointer; }
+button:disabled { opacity: .35; cursor: default; }
+@media (max-width: 640px) { body { font-size: 18px; } dl { display: block; } dd { margin-bottom: .8em; } }
+@media print {
+  @page { size: landscape; margin: 0; }
+  body { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  section, section[hidden] { display: grid; min-height: 95vh; break-inside: avoid; break-after: page; padding: 48px 70px; }
+  section:last-of-type { break-after: auto; }
+  nav { display: none; }
+}
+</style>
+</head>
+<body>
+<section>
+  <h1>Library Management</h1>
+  <p class="accent">Website quản lý và tra cứu thư viện</p>
+  <p>Tra cứu sách, theo dõi từng bản sao và xử lý phiếu từ lúc yêu cầu đến khi nhận trả.</p>
+</section>
+<section hidden>
+  <h2>Thành viên và phần trình bày</h2>
+  <dl>
+    <dt>Đoàn Phương Duy</dt><dd>Giao diện, tra cứu và luồng bạn đọc.</dd>
+    <dt>Nguyễn Văn Lực</dt><dd>REST API, quản lý kho và xử lý mượn trả.</dd>
+    <dt>Ngô Minh Quang</dt><dd>MySQL, dữ liệu mẫu, phân quyền và thống kê.</dd>
+  </dl>
+  <p>Phân công đề xuất. Nhóm xác nhận theo phần đã thực hiện.</p>
+</section>
+<section hidden>
+  <h2>Chức năng chính</h2>
+  <ul>
+    <li><strong>Khách</strong> tìm, lọc và xem chi tiết sách.</li>
+    <li><strong>Bạn đọc</strong> đăng ký, gửi phiếu mượn, theo dõi lịch sử và đánh giá sách đã trả.</li>
+    <li><strong>Thủ thư</strong> quản lý kho, duyệt và xử lý mượn trả, kiểm duyệt đánh giá.</li>
+    <li><strong>Quản trị viên</strong> quản lý tài khoản, quyền và thống kê.</li>
+  </ul>
+</section>
+<section hidden>
+  <h2>Công nghệ sử dụng</h2>
+  <dl>
+    <dt>Giao diện</dt><dd>React, React Router, Vite</dd>
+    <dt>Máy chủ</dt><dd>Node.js, Express, REST API</dd>
+    <dt>Dữ liệu</dt><dd>MySQL, mysql2</dd>
+    <dt>Xác thực</dt><dd>JWT, bcryptjs, Gmail OTP, Google Identity</dd>
+    <dt>Trợ lý sách</dt><dd>Bookie tích hợp Gemini API</dd>
+  </dl>
+</section>
+<section hidden>
+  <h2>Demo mượn và trả sách</h2>
+  <ol>
+    <li>Tìm sách còn bản sao và gửi phiếu mượn.</li>
+    <li>Thủ thư duyệt, giữ bản sao rồi xác nhận giao.</li>
+    <li>Thủ thư nhận trả và cập nhật tình trạng bản sao.</li>
+    <li>Bạn đọc đánh giá. Thủ thư kiểm duyệt.</li>
+  </ol>
+  <p><a class="accent" href="DEMO.md">Kịch bản demo đầy đủ</a></p>
+</section>
+<nav aria-label="Điều hướng slide">
+  <button id="prev" aria-label="Slide trước">←</button>
+  <span id="index" aria-live="polite"></span>
+  <button id="next" aria-label="Slide tiếp">→</button>
+</nav>
+<script>
+const slides = [...document.querySelectorAll('section')]
+const previous = document.querySelector('#prev')
+const next = document.querySelector('#next')
+let current = 0
+function show(index) {
+  current = Math.max(0, Math.min(slides.length - 1, index))
+  slides.forEach((slide, i) => { slide.hidden = i !== current })
+  document.querySelector('#index').textContent = (current + 1) + ' / ' + slides.length
+  previous.disabled = current === 0
+  next.disabled = current === slides.length - 1
+  window.scrollTo(0, 0)
+}
+previous.onclick = () => show(current - 1)
+next.onclick = () => show(current + 1)
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'ArrowRight') show(current + 1)
+  if (event.key === 'ArrowLeft') show(current - 1)
+})
+show(0)
+</script>
+</body>
+</html>

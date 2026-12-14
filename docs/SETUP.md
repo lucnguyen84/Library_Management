@@ -2,7 +2,7 @@
 
 ## Yêu cầu
 
-- Node.js và npm (phiên bản LTS hiện hành được khuyến nghị).
+- Node.js 22 trở lên và npm.
 - MySQL 8.x đang chạy và MySQL CLI (`mysql`) có trong PATH.
 - PowerShell trên Windows hoặc terminal tương đương.
 
@@ -17,12 +17,12 @@ mysql -h 127.0.0.1 -P 3306 -u root -p
 Tại dấu nhắc `mysql>`, nạp schema trước, rồi dữ liệu mẫu:
 
 ```sql
-SOURCE D:/tts/Library_Management-git/database/schema.sql;
-SOURCE D:/tts/Library_Management-git/database/seed.sql;
+SOURCE C:/duong-dan-den-repo/database/schema.sql;
+SOURCE C:/duong-dan-den-repo/database/seed.sql;
 SHOW TABLES;
 ```
 
-`schema.sql` tạo database `library_db`. `seed.sql` có thể chạy lại; tài khoản demo mặc định bị khóa. Muốn đăng nhập thử bằng tài khoản demo, cần tự cấu hình hash bcrypt theo ghi chú trong `database/seed.sql` hoặc tạo tài khoản qua chức năng đăng ký và cấp vai trò phù hợp trực tiếp trong DB.
+Thay `C:/duong-dan-den-repo` bằng đường dẫn tuyệt đối trên máy. `schema.sql` tạo database `library_db`. Có thể chạy lại `seed.sql`. Tài khoản demo mặc định bị khóa. Xem bước 5 để mở tài khoản quản trị trên máy phát triển.
 
 Nếu `mysql` không có trong PATH trên Windows, gọi `mysql.exe` bằng đường dẫn cài MySQL, ví dụ:
 
@@ -73,6 +73,25 @@ Truy cập http://localhost:5173. Khi dừng, nhấn `Ctrl+C` trong từng termi
 
 Tạo OAuth 2.0 Client ID loại Web trong Google Cloud Console, khai báo origin `http://localhost:5173`, rồi đặt cùng Client ID vào `GOOGLE_CLIENT_ID` trong `server/.env` và `VITE_GOOGLE_CLIENT_ID` trong `client/.env`. Khởi động lại cả hai tiến trình sau khi đổi biến môi trường.
 
+## 5. Tài khoản demo và Gmail OTP
+
+Sau khi cài dependency backend, chạy lệnh dưới đây trong thư mục `server/` để tạo mật khẩu demo mới và hash bcrypt tương ứng:
+
+```powershell
+node -e "const password = require('node:crypto').randomBytes(12).toString('hex'); console.log(password); console.log(require('bcryptjs').hashSync(password, 12))"
+```
+
+Giữ riêng dòng đầu tiên để đăng nhập. Trong cùng một phiên MySQL CLI, đặt hash từ dòng thứ hai rồi nạp lại seed:
+
+```sql
+SET @demo_admin_hash = '<hash bcrypt ở dòng thứ hai>';
+SOURCE C:/duong-dan-den-repo/database/seed.sql;
+```
+
+Đăng nhập bằng `admin@demo.invalid` và mật khẩu vừa tạo. Dùng trang Quản lý người dùng để tạo tài khoản bạn đọc và thủ thư cho buổi demo.
+
+Để thử đăng ký bằng email, điền địa chỉ Gmail gửi thư vào `GMAIL_USER` và mật khẩu ứng dụng vào `GMAIL_APP_PASSWORD` trong `server/.env`. Khởi động lại backend và dùng mã nhận được trong vòng 3 phút.
+
 ## Lệnh hữu ích
 
 Trong `server/`:
@@ -101,6 +120,7 @@ npm run build    # build frontend vào client/dist
 ## Ghi chú bảo mật
 
 Không commit `server/.env` hoặc thông tin mật khẩu/token thật. Dùng `.env.example` làm mẫu; không dùng khóa JWT phát triển cho môi trường triển khai.
+
 ## Trợ lý sách trên trang danh mục
 
 Cuốn sách nổi **Bookie** mở khung trò chuyện khi nhấn và có thể kéo đến vị trí khác. Backend lấy danh mục từ MySQL rồi gọi Gemini để gợi ý hoặc tóm tắt sách theo mô tả của thư viện.
