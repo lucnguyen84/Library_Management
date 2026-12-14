@@ -2,7 +2,8 @@ import React, { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import Button from '../components/ui/Button'
 import FormField from '../components/ui/FormField'
-import PasswordInput from '../components/ui/PasswordInput'
+import { GuidedPasswordInput } from '../components/ui/PasswordInput'
+import { validatePassword } from '../utils/validators'
 import { apiRequest } from '../services/apiClient'
 import { useToast } from '../context/ToastContext'
 
@@ -57,6 +58,8 @@ export default function ForgotPasswordPage() {
         setToken(result.token)
         setStep('password')
       } else {
+        const passwordError = validatePassword(password)
+        if (passwordError) throw new Error(passwordError)
         if (password !== confirm) throw new Error('Mật khẩu xác nhận chưa khớp.')
         await post('complete', { token, password })
         toast.success('Đã đổi mật khẩu. Bạn có thể đăng nhập bằng mật khẩu mới.')
@@ -102,12 +105,12 @@ export default function ForgotPasswordPage() {
       </>}
       {step === 'password' && <>
         <FormField id="reset-password" label="Mật khẩu mới" required>
-          <PasswordInput id="reset-password" autoComplete="new-password" minLength={6}
-            required value={password} onChange={e => setPassword(e.target.value)} />
+          <GuidedPasswordInput id="reset-password" autoComplete="new-password" minLength={6}
+            required value={password} onChange={e => { setError(''); setPassword(e.target.value) }} />
         </FormField>
         <FormField id="reset-confirm" label="Xác nhận mật khẩu mới" required>
-          <PasswordInput id="reset-confirm" autoComplete="new-password"
-            required value={confirm} onChange={e => setConfirm(e.target.value)} />
+          <GuidedPasswordInput id="reset-confirm" autoComplete="new-password" confirmWith={password}
+            required value={confirm} onChange={e => { setError(''); setConfirm(e.target.value) }} />
         </FormField>
       </>}
       {error && <p className="alert alert--danger" role="alert">{error}</p>}

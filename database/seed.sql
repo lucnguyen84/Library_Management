@@ -329,3 +329,78 @@ WHERE NOT EXISTS (SELECT 1 FROM book_copies bc WHERE bc.barcode = CONCAT(s.stock
 GROUP BY s.stock_code, n.copy_no;
 COMMIT;
 DROP TEMPORARY TABLE seed_reading_list;
+
+-- Bổ sung thông tin ấn bản mẫu cho cả dữ liệu đã nhập trước đây.
+UPDATE books b
+JOIN authors a ON a.id = b.author_id
+JOIN (
+    SELECT 'Dế Mèn phiêu lưu ký' AS title, 'Tô Hoài' AS author_name, 'NXB Kim Đồng' AS publisher, 2020 AS publish_year
+    UNION ALL SELECT 'Lược sử thời gian', 'Stephen Hawking', 'NXB Trẻ', 2019
+    UNION ALL SELECT 'Tắt đèn', 'Ngô Tất Tố', 'NXB Văn Học', 2024
+    UNION ALL SELECT 'Số đỏ', 'Vũ Trọng Phụng', 'NXB Văn Học', 2013
+    UNION ALL SELECT 'Những ngày thơ ấu', 'Nguyên Hồng', 'NXB Kim Đồng', 2024
+    UNION ALL SELECT 'Gió lạnh đầu mùa', 'Thạch Lam', 'NXB Kim Đồng', 2025
+    UNION ALL SELECT 'Đất rừng phương Nam', 'Đoàn Giỏi', 'NXB Kim Đồng', 1957
+    UNION ALL SELECT 'Tuổi thơ dữ dội', 'Phùng Quán', 'NXB Kim Đồng', 2025
+    UNION ALL SELECT 'Mắt biếc', 'Nguyễn Nhật Ánh', 'NXB Trẻ', 2026
+    UNION ALL SELECT 'Hoàng tử bé', 'Antoine de Saint-Exupéry', 'NXB Mỹ Thuật', 2017
+    UNION ALL SELECT 'Tiếng gọi nơi hoang dã', 'Jack London', 'NXB Văn hóa - Thông tin', 2013
+    UNION ALL SELECT 'Hai vạn dặm dưới biển', 'Jules Verne', 'NXB Văn Học', 2023
+    UNION ALL SELECT 'Vũ trụ', 'Carl Sagan', 'NXB Thế Giới', 2017
+    UNION ALL SELECT 'Mùa xuân vắng lặng', 'Rachel Carson', 'NXB Thế Giới', 2021
+    UNION ALL SELECT 'Gen vị kỷ', 'Richard Dawkins', 'NXB Tri Thức', 2019
+    UNION ALL SELECT 'Lược sử vạn vật', 'Bill Bryson', 'NXB Khoa học Xã hội', 2022
+    UNION ALL SELECT 'Việt Nam sử lược', 'Trần Trọng Kim', 'Tân Việt', 1954
+    UNION ALL SELECT 'Những ngã tư và những cột đèn', 'Trần Dần', 'NXB Hội Nhà Văn', 2022
+    UNION ALL SELECT 'Guns, Germs, and Steel', 'Jared Diamond', 'W. W. Norton & Company', 1997
+    UNION ALL SELECT 'The Design of Everyday Things', 'Don Norman', 'Basic Books', 2013
+    UNION ALL SELECT 'Grokking Algorithms', 'Aditya Bhargava', 'Manning Publications', 2016
+    UNION ALL SELECT 'Designing Data-Intensive Applications', 'Martin Kleppmann', 'O’Reilly Media', 2017
+    UNION ALL SELECT 'Refactoring', 'Martin Fowler', 'Addison-Wesley Professional', 2018
+    UNION ALL SELECT 'Atomic Habits', 'James Clear', 'Avery', 2018
+    UNION ALL SELECT 'Deep Work', 'Cal Newport', 'Grand Central Publishing', 2016
+    UNION ALL SELECT 'The Psychology of Money', 'Morgan Housel', 'Harriman House', 2020
+) editions ON editions.title = b.title AND editions.author_name = a.name
+SET b.publisher = IF(COALESCE(TRIM(b.publisher), '') = '', editions.publisher, b.publisher),
+    b.publish_year = COALESCE(b.publish_year, editions.publish_year)
+WHERE COALESCE(TRIM(b.publisher), '') = '' OR b.publish_year IS NULL;
+
+-- Bìa lưu trong client/public/covers. Giữ ảnh do thủ thư đã chọn.
+UPDATE books b
+JOIN authors a ON a.id = b.author_id
+JOIN (
+    SELECT 'Dế Mèn phiêu lưu ký' AS title, 'Tô Hoài' AS author_name, '/covers/de-men-phieu-luu-ky.jpg' AS cover_url
+    UNION ALL SELECT 'Lược sử thời gian' AS title, 'Stephen Hawking' AS author_name, '/covers/luoc-su-thoi-gian.jpg' AS cover_url
+    UNION ALL SELECT 'Cho tôi xin một vé đi tuổi thơ' AS title, 'Nguyễn Nhật Ánh' AS author_name, '/covers/cho-toi-xin-mot-ve-di-tuoi-tho.jpg' AS cover_url
+    UNION ALL SELECT 'Clean Code — Mã sạch và con đường trở thành lập trình viên giỏi' AS title, 'Robert C. Martin' AS author_name, '/covers/clean-code.jpg' AS cover_url
+    UNION ALL SELECT 'Sapiens: Lược sử loài người' AS title, 'Yuval Noah Harari' AS author_name, '/covers/sapiens-luoc-su-loai-nguoi.jpg' AS cover_url
+    UNION ALL SELECT 'Tư duy nhanh và chậm' AS title, 'Daniel Kahneman' AS author_name, '/covers/tu-duy-nhanh-va-cham.jpg' AS cover_url
+    UNION ALL SELECT 'Chí Phèo và tuyển tập truyện ngắn' AS title, 'Nam Cao' AS author_name, '/covers/chi-pheo-va-tuyen-tap-truyen-ngan.jpg' AS cover_url
+    UNION ALL SELECT 'Clean Architecture — Kiến trúc phần mềm sạch' AS title, 'Robert C. Martin' AS author_name, '/covers/clean-architecture.jpg' AS cover_url
+    UNION ALL SELECT 'Tắt đèn' AS title, 'Ngô Tất Tố' AS author_name, '/covers/tat-den.jpg' AS cover_url
+    UNION ALL SELECT 'Số đỏ' AS title, 'Vũ Trọng Phụng' AS author_name, '/covers/so-do.png' AS cover_url
+    UNION ALL SELECT 'Những ngày thơ ấu' AS title, 'Nguyên Hồng' AS author_name, '/covers/nhung-ngay-tho-au.jpg' AS cover_url
+    UNION ALL SELECT 'Gió lạnh đầu mùa' AS title, 'Thạch Lam' AS author_name, '/covers/gio-lanh-dau-mua.jpg' AS cover_url
+    UNION ALL SELECT 'Đất rừng phương Nam' AS title, 'Đoàn Giỏi' AS author_name, '/covers/dat-rung-phuong-nam.jpg' AS cover_url
+    UNION ALL SELECT 'Tuổi thơ dữ dội' AS title, 'Phùng Quán' AS author_name, '/covers/tuoi-tho-du-doi.jpg' AS cover_url
+    UNION ALL SELECT 'Mắt biếc' AS title, 'Nguyễn Nhật Ánh' AS author_name, '/covers/mat-biec.jpg' AS cover_url
+    UNION ALL SELECT 'Hoàng tử bé' AS title, 'Antoine de Saint-Exupéry' AS author_name, '/covers/hoang-tu-be.png' AS cover_url
+    UNION ALL SELECT 'Tiếng gọi nơi hoang dã' AS title, 'Jack London' AS author_name, '/covers/tieng-goi-noi-hoang-da.jpg' AS cover_url
+    UNION ALL SELECT 'Hai vạn dặm dưới biển' AS title, 'Jules Verne' AS author_name, '/covers/hai-van-dam-duoi-bien.jpg' AS cover_url
+    UNION ALL SELECT 'Vũ trụ' AS title, 'Carl Sagan' AS author_name, '/covers/vu-tru.jpg' AS cover_url
+    UNION ALL SELECT 'Mùa xuân vắng lặng' AS title, 'Rachel Carson' AS author_name, '/covers/mua-xuan-vang-lang.webp' AS cover_url
+    UNION ALL SELECT 'Gen vị kỷ' AS title, 'Richard Dawkins' AS author_name, '/covers/gen-vi-ky.jpg' AS cover_url
+    UNION ALL SELECT 'Lược sử vạn vật' AS title, 'Bill Bryson' AS author_name, '/covers/luoc-su-van-vat.jpg' AS cover_url
+    UNION ALL SELECT 'Việt Nam sử lược' AS title, 'Trần Trọng Kim' AS author_name, '/covers/viet-nam-su-luoc.jpg' AS cover_url
+    UNION ALL SELECT 'Những ngã tư và những cột đèn' AS title, 'Trần Dần' AS author_name, '/covers/nhung-nga-tu-va-nhung-cot-den.jpg' AS cover_url
+    UNION ALL SELECT 'Guns, Germs, and Steel' AS title, 'Jared Diamond' AS author_name, '/covers/guns-germs-and-steel.jpg' AS cover_url
+    UNION ALL SELECT 'The Design of Everyday Things' AS title, 'Don Norman' AS author_name, '/covers/the-design-of-everyday-things.jpg' AS cover_url
+    UNION ALL SELECT 'Grokking Algorithms' AS title, 'Aditya Bhargava' AS author_name, '/covers/grokking-algorithms.jpg' AS cover_url
+    UNION ALL SELECT 'Designing Data-Intensive Applications' AS title, 'Martin Kleppmann' AS author_name, '/covers/designing-data-intensive-applications.jpg' AS cover_url
+    UNION ALL SELECT 'Refactoring' AS title, 'Martin Fowler' AS author_name, '/covers/refactoring.jpg' AS cover_url
+    UNION ALL SELECT 'Atomic Habits' AS title, 'James Clear' AS author_name, '/covers/atomic-habits.jpg' AS cover_url
+    UNION ALL SELECT 'Deep Work' AS title, 'Cal Newport' AS author_name, '/covers/deep-work.jpg' AS cover_url
+    UNION ALL SELECT 'The Psychology of Money' AS title, 'Morgan Housel' AS author_name, '/covers/the-psychology-of-money.jpg' AS cover_url
+) covers ON covers.title = b.title AND covers.author_name = a.name
+SET b.cover_url = covers.cover_url
+WHERE b.cover_url IS NULL OR TRIM(b.cover_url) = '';

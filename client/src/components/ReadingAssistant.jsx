@@ -10,6 +10,8 @@ import { useAuth } from '../context/AuthContext'
 export default function ReadingAssistant() {
   const { pathname } = useLocation()
   const { user } = useAuth()
+  const greeting = user?.full_name?.trim() ? `Chào ${user.full_name.trim()}!` : 'Chào bạn!'
+  const bookPage = /^\/books\/\d+$/.test(pathname)
   const workflowQuestion = {
     member: 'Vì sao tôi chưa mượn được sách?',
     librarian: 'Từ lúc duyệt phiếu đến khi nhận trả cần làm gì?',
@@ -28,8 +30,8 @@ export default function ReadingAssistant() {
     const message = question.trim()
     if (!message || busy) return
     const previousIds = turns.filter(t => t.books?.length).at(-1)?.books.map(b => b.id) || []
-    const history = turns.filter(t => !t.error).slice(-6).map(t => ({
-      role: t.question ? 'user' : 'model', text: t.question || t.reply,
+    const history = turns.filter((t, i) => !t.error && !turns[i + 1]?.error).slice(-4).map(t => ({
+      role: t.question ? 'user' : 'model', text: (t.question || t.reply).slice(0, 300),
     }))
     setText('')
     setBusy(true)
@@ -48,11 +50,11 @@ export default function ReadingAssistant() {
   }
 
   return <>
-    <BookieLauncher onOpen={() => setOpen(true)} />
+    <BookieLauncher greeting={greeting} onOpen={() => setOpen(true)} />
     <Modal isOpen={open} onClose={() => setOpen(false)} title={
       <span className="bookie-modal-title">
         <img src={bookieMascot} alt="" className="bookie-modal-title__avatar" />
-        <span>Bookie</span>
+        <span>Bookie{turns.length > 0 && user?.full_name ? ' · ' + greeting : ''}</span>
       </span>
     } footer={
       <form className="reader-chat-form" onSubmit={e => { e.preventDefault(); ask(text) }}>
@@ -64,8 +66,8 @@ export default function ReadingAssistant() {
     }>
       <div className="form-stack" role="log" aria-live="polite">
         {!turns.length && <>
-          <p>Bạn cần tìm sách hay đang vướng ở bước nào? Bookie có thể gợi ý sách, tóm tắt nội dung và hướng dẫn bạn dùng thư viện.</p>
-          <div className="table-actions">{[workflowQuestion, 'Gợi ý sách về lập trình', 'Tóm tắt Clean Code'].map(q =>
+          <p><strong>{greeting}</strong> Mình là Bookie. Bạn muốn tìm sách, xem tóm tắt hay hỏi cách dùng thư viện?</p>
+          <div className="table-actions">{[workflowQuestion, 'Gợi ý sách về lập trình', bookPage ? 'Tóm tắt cuốn này' : 'Tóm tắt Clean Code'].map(q =>
             <Button key={q} variant="secondary" size="sm" onClick={() => ask(q)}>{q}</Button>)}</div>
         </>}
         {turns.map((turn, i) => turn.question

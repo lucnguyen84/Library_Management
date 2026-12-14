@@ -377,3 +377,10 @@
     display: none;
   }
 }
+
+@media (max-width: 480px) {
+  .topbar__inner { gap: 8px; }
+  .topbar__inner .brand { flex-shrink: 1; }
+  .topbar__inner .brand__mark { flex-shrink: 0; }
+  .topbar__actions .user-pill__role, .topbar__inner .brand__subtitle { display: none; }
+}

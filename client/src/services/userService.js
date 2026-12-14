@@ -1,8 +1,8 @@
 import { apiRequest } from './apiClient'
 
 export const userService = {
-  getUsers(params) {
-    return apiRequest('/users', { params })
+  getUsers(params, signal) {
+    return apiRequest('/users', { params, signal })
   },
   createUser(payload) {
     return apiRequest('/users', { method: 'POST', body: payload })

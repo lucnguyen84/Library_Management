@@ -21,16 +21,23 @@ async function query(sql, values = []) {
   return rows
 }
 
-function matches(search, ...fields) {
-  return fields.some(field => String(field ?? '').toLowerCase().includes(search))
-}
-
-function filterLoans(rows, { status, search = '' }) {
-  const needle = String(search).trim().toLowerCase()
-  return rows.filter(row =>
-    (!status || (status === 'overdue' ? row.is_overdue : row.status === status)) &&
-    matches(needle, row.book_title, row.user_name, row.user_email, row.copy_barcode)
-  )
+// Column names come from the route. Bind all filter values and treat % and _ as literal text.
+function listWhere(equals, search, columns, conditions = []) {
+  const params = []
+  for (const [column, value] of Object.entries(equals)) {
+    if (value === undefined || value === '') continue
+    if (typeof value !== 'string') throw new AppError('Bộ lọc không hợp lệ.', 400)
+    conditions.push(column + ' = ?')
+    params.push(value)
+  }
+  const needle = String(search ?? '').trim().toLowerCase()
+  if (needle) {
+    conditions.push('(' + columns.map(column => {
+      params.push(needle)
+      return 'LOCATE(CAST(? AS BINARY), LOWER(' + column + ')) > 0'
+    }).join(' OR ') + ')')
+  }
+  return { sql: conditions.length ? ' WHERE ' + conditions.join(' AND ') : '', params }
 }
 
 export function createLibraryReadRouter(authenticate) {
@@ -117,8 +124,12 @@ export function createLibraryReadRouter(authenticate) {
 
   read('/borrows/me', authorize('member'), async ({ auth, query: filters }) => {
     const rows = await query(loans + 'WHERE r.user_id = ? ORDER BY r.request_date DESC, r.id DESC', [auth.userId])
+    const search = String(filters.search ?? '').trim().toLowerCase()
     return {
-      items: filterLoans(rows, filters),
+      items: rows.filter(row => (!filters.status ||
+        (filters.status === 'overdue' ? row.is_overdue : row.status === filters.status)) &&
+        (!search || [row.book_title, row.user_name, row.user_email, row.copy_barcode]
+          .some(field => field?.toLowerCase().includes(search)))),
       summary: {
         activeCount: rows.filter(row => ['pending', 'reserved', 'borrowing'].includes(row.status)).length,
         overdueCount: rows.filter(row => row.is_overdue).length,
@@ -127,59 +138,101 @@ export function createLibraryReadRouter(authenticate) {
     }
   })
 
-  read('/borrows', staff, async ({ query: filters }) => ({
-    items: filterLoans(await query(loans + (filters.status === 'pending'
-      ? 'ORDER BY r.request_date, r.id' : 'ORDER BY r.request_date DESC, r.id DESC')), filters),
-  }))
+  read('/borrows', staff, async ({ query: { status, search } }) => {
+    const late = status === 'overdue'
+    const where = listWhere(late ? {} : { 'r.status': status }, search,
+      ['b.title', 'u.full_name', 'u.email', 'c.barcode'], late ? [overdue] : [])
+    const order = status === 'pending' ? ' ORDER BY r.request_date, r.id' : ' ORDER BY r.request_date DESC, r.id DESC'
+    return { items: await query(loans + where.sql + order, where.params) }
+  })
 
   read('/users', staff, async ({ auth, query: filters }) => {
     const role = auth.role === 'librarian' ? 'member' : filters.role
+    const where = listWhere({ 'u.role': role, 'u.status': filters.status },
+      filters.search, ['u.full_name', 'u.email', 'u.phone'])
     const rows = await query(`
       SELECT ${users}, COUNT(r.id) AS total_loans,
              COUNT(CASE WHEN r.status IN ('pending', 'reserved', 'borrowing') THEN 1 END) AS active_loans,
              COUNT(CASE WHEN ${overdue} THEN 1 END) AS overdue_loans
       FROM users u LEFT JOIN borrow_records r ON r.user_id = u.id
+      ${where.sql}
       GROUP BY u.id ORDER BY u.created_at DESC, u.id DESC
-    `)
-    const search = String(filters.search ?? '').trim().toLowerCase()
-    return { items: rows.filter(row => (!role || row.role === role) &&
-      (!filters.status || row.status === filters.status) &&
-      matches(search, row.full_name, row.email, row.phone)) }
+    `, where.params)
+    return { items: rows }
   })
 
   read('/reviews', authorize('librarian'), async ({ query: filters }) => {
+    const where = listWhere({ 'r.status': filters.status }, filters.search, ['b.title', 'u.full_name', 'r.comment'])
     const rows = await query(`
       SELECT r.*, u.full_name AS user_name, b.title AS book_title, m.full_name AS moderated_by_name
       FROM reviews r JOIN users u ON u.id = r.user_id JOIN books b ON b.id = r.book_id
       LEFT JOIN users m ON m.id = r.moderated_by
+      ${where.sql}
       ORDER BY r.created_at DESC, r.id DESC
-    `)
-    const search = String(filters.search ?? '').trim().toLowerCase()
-    return { items: rows.filter(row => (!filters.status || row.status === filters.status) &&
-      matches(search, row.book_title, row.user_name, row.comment)) }
+    `, where.params)
+    return { items: rows }
   })
 
-  read('/stats/overview', staff, async ({ auth }) => {
+  read('/stats/overview', staff, async ({ auth, query: filters }) => {
+    const { start = '1000-01-01', end = '9999-12-31' } = filters
+    const validDate = value => typeof value === 'string' && /^[1-9]\d{3}-\d\d-\d\d$/.test(value) &&
+      Number.isFinite(Date.parse(value)) && new Date(value).toISOString().startsWith(value)
+    if (!validDate(start) || !validDate(end) || start > end) throw new AppError('Khoảng ngày không hợp lệ.', 400)
+    // Older loans were handed out at approval, before received_at was introduced.
+    const handed = 'COALESCE(r.received_at, r.approved_date)'
+    const issued = "r.status IN ('borrowing','returned')"
+    const period = [start, end]
+    const isAdmin = auth.role === 'admin'
+    const activity = (field, condition) => query(
+      `SELECT DATE_FORMAT(${field}, '%Y-%m') AS month, COUNT(*) AS count
+       FROM borrow_records r WHERE ${condition} AND DATE(${field}) BETWEEN ? AND ?
+       GROUP BY month ORDER BY month`, period)
+    const recent = (field, condition) => query(
+      `SELECT r.id, u.full_name AS reader, b.title, r.book_id,
+        DATE_FORMAT(${field}, '%Y-%m-%d') AS eventDate,
+        DATE_FORMAT(r.due_date, '%Y-%m-%d') AS dueDate
+       FROM borrow_records r JOIN books b ON b.id = r.book_id JOIN users u ON u.id = r.user_id
+       WHERE ${condition} AND DATE(${field}) BETWEEN ? AND ? ORDER BY ${field} DESC, r.id DESC LIMIT 5`, period)
+    const [monthlyLoans, monthlyReturns, topBooks, recentLoans, recentReturns] = await Promise.all([
+      activity(handed, issued),
+      activity('r.return_date', "r.status = 'returned'"),
+      query(`SELECT b.id, b.title, COUNT(*) AS count FROM borrow_records r JOIN books b ON b.id = r.book_id
+        WHERE ${issued} AND DATE(${handed}) BETWEEN ? AND ?
+        GROUP BY b.id, b.title ORDER BY count DESC, b.title, b.id LIMIT 5`, period),
+      isAdmin ? [] : recent(handed, issued),
+      isAdmin ? [] : recent('r.return_date', "r.status = 'returned'"),
+    ])
     const [[totals], [copies], categoryDistribution, overdueRecords] = await Promise.all([
       query(`SELECT (SELECT COUNT(*) FROM books) AS totalBooks,
         COUNT(CASE WHEN status = 'pending' THEN 1 END) AS pendingCount,
         COUNT(CASE WHEN status = 'borrowing' THEN 1 END) AS borrowingCount,
         COUNT(CASE WHEN status = 'returned' THEN 1 END) AS returnedCount,
-        COUNT(CASE WHEN status = 'rejected' THEN 1 END) AS rejectedCount FROM borrow_records`),
+        COUNT(CASE WHEN ${overdue} THEN 1 END) AS overdueCount,
+        COUNT(CASE WHEN status = 'rejected' THEN 1 END) AS rejectedCount FROM borrow_records r`),
       query(`SELECT COUNT(*) AS total,
         COUNT(CASE WHEN status = 'available' THEN 1 END) AS available,
         COUNT(CASE WHEN status = 'reserved' THEN 1 END) AS reserved,
         COUNT(CASE WHEN status = 'borrowed' THEN 1 END) AS borrowed,
         COUNT(CASE WHEN status = 'damaged' THEN 1 END) AS damaged,
         COUNT(CASE WHEN status = 'lost' THEN 1 END) AS lost FROM book_copies`),
-      query(`SELECT c.id, c.name, COUNT(DISTINCT b.id) AS bookCount, COUNT(r.id) AS borrowCount
+      query(`SELECT c.id, c.name, COUNT(b.id) AS bookCount,
+        CAST(COALESCE(SUM(bc.qty), 0) AS UNSIGNED) AS copyCount,
+        CAST(COALESCE(SUM(br.qty), 0) AS UNSIGNED) AS borrowCount
         FROM categories c LEFT JOIN books b ON b.category_id = c.id
-        LEFT JOIN borrow_records r ON r.book_id = b.id GROUP BY c.id ORDER BY c.name`),
-      query(loans + `WHERE ${overdue} ORDER BY r.due_date, r.id`),
+        LEFT JOIN (SELECT book_id, COUNT(*) AS qty FROM book_copies GROUP BY book_id) bc ON bc.book_id = b.id
+        LEFT JOIN (SELECT book_id, COUNT(*) AS qty FROM borrow_records r
+          WHERE ${issued} AND DATE(${handed}) BETWEEN ? AND ? GROUP BY book_id) br ON br.book_id = b.id
+        GROUP BY c.id ORDER BY copyCount DESC, c.name`, period),
+      isAdmin ? [] : query(`SELECT r.id, r.book_id, b.title AS book_title, u.full_name AS user_name, u.email AS user_email,
+        c.barcode AS copy_barcode, DATE_FORMAT(r.due_date, '%Y-%m-%d') AS due_date,
+        DATEDIFF(CURRENT_DATE, r.due_date) AS daysLate FROM borrow_records r
+        JOIN books b ON b.id = r.book_id JOIN users u ON u.id = r.user_id LEFT JOIN book_copies c ON c.id = r.copy_id
+        WHERE ${overdue} ORDER BY r.due_date, r.id`),
     ])
     const operations = { ...totals, copyBreakdown: copies, categoryDistribution,
-      overdueCount: overdueRecords.length, overdueRecords }
-    if (auth.role !== 'admin') return { operations, accounts: null }
+      monthlyLoans, monthlyReturns, topBooks, recentLoans, recentReturns, updatedAt: new Date(),
+      overdueRecords }
+    if (!isAdmin) return { operations, accounts: null }
 
     const [[counts], recentUsers] = await Promise.all([
       query(`SELECT COUNT(*) AS totalUsers,

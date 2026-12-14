@@ -83,6 +83,7 @@ export default function GoogleSignInButton({ onCredential, disabled = false }) {
     if (!googleClientId) return
 
     let cancelled = false
+    let observer
     setScriptError('')
 
     loadGoogleIdentityScript()
@@ -97,18 +98,21 @@ export default function GoogleSignInButton({ onCredential, disabled = false }) {
           },
         })
 
-        const measuredWidth = Math.floor(containerRef.current.offsetWidth || 360)
-        const buttonWidth = Math.min(400, Math.max(240, measuredWidth))
-
-        containerRef.current.innerHTML = ''
-        google.accounts.id.renderButton(containerRef.current, {
-          theme: 'outline',
-          size: 'large',
-          shape: 'rectangular',
-          text: 'continue_with',
-          locale: 'vi',
-          width: buttonWidth,
-        })
+        const container = containerRef.current
+        let previousWidth = 0
+        function renderButton() {
+          const width = Math.min(400, container.clientWidth)
+          if (cancelled || !width || width === previousWidth) return
+          previousWidth = width
+          container.replaceChildren()
+          google.accounts.id.renderButton(container, {
+            theme: 'outline', size: 'large', shape: 'rectangular',
+            text: 'signin_with', locale: 'vi', width,
+          })
+        }
+        renderButton()
+        observer = new ResizeObserver(renderButton)
+        observer.observe(container)
       })
       .catch((err) => {
         if (!cancelled) {
@@ -118,6 +122,7 @@ export default function GoogleSignInButton({ onCredential, disabled = false }) {
 
     return () => {
       cancelled = true
+      observer?.disconnect()
     }
   }, [googleClientId])
 
@@ -126,7 +131,7 @@ export default function GoogleSignInButton({ onCredential, disabled = false }) {
       <div className="google-btn-wrap">
         <button type="button" className="google-btn" disabled>
           <GoogleMark />
-          <span>Tiếp tục với Google</span>
+          <span>Đăng nhập với Google</span>
         </button>
         <p className="text-xs text-muted" style={{ textAlign: 'center' }}>
           Thêm <code className="mono">VITE_GOOGLE_CLIENT_ID</code> vào <code className="mono">client/.env</code> để
@@ -141,7 +146,7 @@ export default function GoogleSignInButton({ onCredential, disabled = false }) {
       <div className="google-btn-wrap">
         <button type="button" className="google-btn" disabled>
           <GoogleMark />
-          <span>Tiếp tục với Google</span>
+          <span>Đăng nhập với Google</span>
         </button>
         <p className="text-xs text-muted" style={{ textAlign: 'center' }}>
           {scriptError}

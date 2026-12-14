@@ -1,20 +1,25 @@
 import { MAX_ACTIVE_LOANS } from '../config/loanPolicy.js'
-// Screen names and rules mirror AppShell, memberRoutes, libraryReadRoutes and librarianLoans.
-export const libraryGuide = `
-Khách và các vai trò đều xem được Danh mục sách. Tìm theo tên sách, tác giả hoặc ISBN, lọc thể loại, tình trạng còn bản, sắp xếp theo tên, mới nhập, điểm hoặc số bản còn. Mở đầu sách để xem mô tả, tác giả, số bản và đánh giá công khai.
-Đăng ký bằng email tạo tài khoản bạn đọc sau khi xác minh OTP 6 số gửi qua email. Mã có hiệu lực 3 phút, được gửi lại khi hết thời gian. Sau 5 lần nhập sai phải chờ gửi lại. Thoát trước khi xác minh thì chưa tạo tài khoản. Email là duy nhất. Đăng nhập Google cùng email dùng lại tài khoản hiện có. Tài khoản bị khóa cần liên hệ quản trị viên. Trong Hồ sơ của tôi, người đăng nhập có thể sửa họ tên, điện thoại hoặc đổi mật khẩu bằng mật khẩu hiện tại; mật khẩu mới ít nhất 6 ký tự.
-Bạn đọc mở chi tiết đầu sách, chọn Gửi yêu cầu mượn sách, chọn ngày lấy từ hôm nay trở đi và có thể ghi chú tối đa 500 ký tự. Cần có bản sẵn sàng. Mỗi người có tối đa ${MAX_ACTIVE_LOANS} phiếu đang mở tính gộp Chờ duyệt, Chờ nhận, Đang mượn. Không mở thêm phiếu cùng đầu sách hoặc khi đang có sách quá hạn. Gửi yêu cầu chưa giữ bản sao. Vào Phiếu mượn của tôi để lọc theo trạng thái, xem ngày hẹn, hạn trả và lý do từ chối hoặc hủy. Chỉ tự hủy phiếu của mình khi còn Chờ duyệt, nhấn Hủy phiếu rồi xác nhận.
-Thủ thư mở Duyệt mượn & trả, lọc Chờ duyệt, nhấn Chi tiết rồi Duyệt giữ sách và chọn mã vạch bản sao đúng đầu sách đang sẵn sàng. Khi từ chối (ví dụ hết bản) cần nhập lý do. Duyệt thành công chuyển phiếu sang Chờ nhận và giữ riêng bản sao. Sách được giữ hết ngày hẹn và thêm trọn ngày kế tiếp. Ví dụ hẹn ngày 10 thì hết lúc 00:00 ngày 12. Hết hạn chưa giao, hệ thống tự hủy và giải phóng bản sao.
-Khi bạn đọc tới quầy, thủ thư mở Chi tiết phiếu Chờ nhận, xác nhận giao sách, kiểm tra điện thoại (ưu tiên số trong hồ sơ) và nhập địa chỉ. Lúc xác nhận giao, phiếu mới chuyển sang Đang mượn. Hạn trả tự tính 14 ngày từ ngày giao thực tế. Phiếu đang mượn có hạn trả trước hôm nay là quá hạn. Khi bạn đọc mang sách trả, thủ thư chọn Nhận trả trong chi tiết phiếu, ghi tình trạng bản sao sẵn sàng, hư hỏng hoặc mất, thêm ghi chú nếu cần. Phiếu chuyển Đã trả.
-Sau khi có phiếu Đã trả cho đầu sách, bạn đọc mở trang sách và viết một đánh giá cho đầu sách đó, chấm 1–5 sao, nhận xét ít nhất 5 ký tự. Có thể sửa hoặc xóa đánh giá của mình. Thủ thư vào Kiểm duyệt đánh giá để ẩn hoặc hiển thị lại và ghi lý do.
-Thủ thư vào Quản lý kho để thêm, sửa, xóa đầu sách, tác giả, thể loại. Khi thêm đầu sách chọn tác giả và thể loại. Để có sách sẵn cho mượn, vào Bản sao & Mã vạch và thêm từng bản vật lý với mã vạch duy nhất. Có thể cập nhật ghi chú và tình trạng bản sao; bản đang giữ hoặc đang cho mượn chuyển trạng thái qua nghiệp vụ mượn trả. Dữ liệu đang được tham chiếu có thể bị chặn xóa. Mục Bạn đọc cho thủ thư tra cứu thông tin, trạng thái tài khoản, số phiếu đang mở, quá hạn, tổng lượt mượn và ngày đăng ký.
-Quản trị viên vào Tài khoản & quyền để tìm theo họ tên, email, điện thoại, lọc vai trò hoặc trạng thái, tạo tài khoản, đổi vai trò và khóa hoặc mở khóa. Quản trị viên không thể tự hạ quyền hoặc tự khóa. Lịch sử mượn trả cho quản trị viên xem và lọc phiếu, mở Chi tiết. Việc duyệt, từ chối, giao và nhận trả thuộc thủ thư.
-Thống kê dành cho thủ thư và quản trị viên, gồm phiếu chờ duyệt, đang mượn, quá hạn, tình trạng kho, phân bổ theo thể loại và danh sách phiếu quá hạn. Quản trị viên còn xem thống kê tài khoản, tài khoản mới và phân bổ vai trò.
-`.trim()
+
+const sections = [
+  [/tim kiem|tra cuu|bo loc|sap xep|danh muc|isbn/, 'Danh mục sách: tìm tên, tác giả hoặc ISBN, lọc thể loại và tình trạng, sắp xếp theo tên, ngày nhập, điểm hoặc số bản còn.'],
+  [/dang nhap|dang ky|google|email|gmail|otp|mat khau|ho so|tai khoan/, 'Email duy nhất, đăng nhập Google cùng email dùng lại tài khoản. Đăng ký hoặc Quên mật khẩu dùng OTP email 6 số trong 3 phút, sai 5 lần chờ hết hạn để gửi lại. Hồ sơ của tôi cho sửa tên, điện thoại và đổi mật khẩu bằng mật khẩu hiện tại. Mật khẩu mới từ 6 ký tự.'],
+  [/muon|phieu|qua han|huy|dat sach|giu sach/, `Bạn đọc mở chi tiết sách còn bản → Gửi yêu cầu mượn sách → chọn ngày lấy từ hôm nay, ghi chú tối đa 500 ký tự. Tối đa ${MAX_ACTIVE_LOANS} phiếu Chờ duyệt + Chờ nhận + Đang mượn. Chặn trùng đầu sách hoặc có sách quá hạn. Phiếu mượn của tôi → Hủy phiếu chỉ khi Chờ duyệt.`],
+  [/muon|duyet|phieu|nhan sach|lay sach|hen|giu|tu choi|uu tien/, 'Thủ thư vào Duyệt mượn & trả → Chờ duyệt → Chi tiết → Duyệt giữ sách, chọn mã vạch còn sẵn đúng đầu sách hoặc Từ chối kèm lý do. Thiếu bản ưu tiên phiếu gửi trước, cùng giây xét mã nhỏ hơn. Duyệt xong Chờ nhận, giữ hết ngày hẹn và ngày kế tiếp, rồi tự hủy và trả bản về kho.'],
+  [/muon|phieu|giao|nhan sach|tra sach|han tra|qua han|bao lau|mat sach|hu hong/, 'Thủ thư mở Chi tiết phiếu Chờ nhận → Xác nhận giao sách, nhập địa chỉ và số điện thoại nếu hồ sơ thiếu. Hạn trả 14 ngày từ ngày giao thực tế. Sau hạn là quá hạn. Trả tại quầy → thủ thư chọn Nhận trả, ghi tình trạng sẵn sàng, hư hỏng hoặc mất.'],
+  [/danh gia|nhan xet|cham sao|kiem duyet/, 'Bạn đọc đã trả sách được đánh giá một lần mỗi đầu sách trong chi tiết sách, 1–5 sao và nhận xét từ 5 ký tự, được sửa hoặc xóa. Thủ thư ẩn hoặc hiện lại kèm lý do trong Kiểm duyệt đánh giá.'],
+  [/kho|ma vach|ban sao|them sach|sua sach|xoa sach|ban doc|thu thu/, 'Thủ thư quản lý đầu sách, tác giả, thể loại ở Quản lý kho. Thêm bản vật lý ở Bản sao & Mã vạch với mã duy nhất. Bản đang giữ hoặc cho mượn đổi trạng thái qua mượn trả. Mục Bạn đọc tra cứu liên hệ, trạng thái và số phiếu.'],
+  [/admin|quan tri|quyen|khoa|vai tro|lich su|tai khoan|thong ke/, 'Quản trị viên vào Tài khoản & quyền để tạo, lọc, đổi vai trò, khóa hoặc mở khóa, không tự khóa hay hạ quyền. Lịch sử mượn trả chỉ xem. Thống kê kho, thể loại và quá hạn dành cho thủ thư, quản trị viên xem thêm thống kê tài khoản.'],
+]
+
+export function guideFor(query) {
+  const general = /chuc nang|he thong|lam duoc gi|quy dinh thu vien/.test(query)
+  return sections.filter(([pattern]) => general || pattern.test(query)).map(([, text]) => text).join('\n')
+}
 
 const destinations = [
   ['/', 'Danh mục sách', ['guest', 'member', 'librarian', 'admin']],
   ['/login', 'Đăng nhập', ['guest']],
+  ['/forgot-password', 'Quên mật khẩu', ['guest']],
   ['/register', 'Đăng ký', ['guest']],
   ['/profile', 'Hồ sơ của tôi', ['member', 'librarian', 'admin']],
   ['/my-borrows', 'Phiếu mượn của tôi', ['member']],

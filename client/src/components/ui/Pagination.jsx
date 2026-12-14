@@ -41,9 +41,6 @@ export default function Pagination({ list, label }) {
           <CaretRight aria-hidden="true" />
         </button>
       </div>
-      <span className="text-sm text-muted" aria-live="polite">
-        {list.start}–{list.end} trong {list.total}
-      </span>
     </nav>
   )
 }

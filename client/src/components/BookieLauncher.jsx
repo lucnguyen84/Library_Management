@@ -9,11 +9,17 @@ function keepOnScreen(x, y, button) {
   }
 }
 
-export default function BookieLauncher({ onOpen }) {
+export default function BookieLauncher({ greeting, onOpen }) {
   const button = useRef(null)
   const gesture = useRef(null)
   const suppressClick = useRef(false)
   const [position, setPosition] = useState(null)
+  const [showGreeting, setShowGreeting] = useState(true)
+
+  useEffect(() => {
+    const timer = setTimeout(() => setShowGreeting(false), 12000)
+    return () => clearTimeout(timer)
+  }, [])
 
   useEffect(() => {
     const resize = () => setPosition(p => p && keepOnScreen(p.left, p.top, button.current))
@@ -36,6 +42,7 @@ export default function BookieLauncher({ onOpen }) {
     const dy = e.clientY - start.y
     if (!suppressClick.current && Math.hypot(dx, dy) < 5) return
     suppressClick.current = true
+    setShowGreeting(false)
     setPosition(keepOnScreen(start.left + dx, start.top + dy, e.currentTarget))
   }
 
@@ -45,7 +52,15 @@ export default function BookieLauncher({ onOpen }) {
     title="Nhấn để hỏi Bookie · Kéo để di chuyển"
     onPointerDown={startDrag} onPointerMove={move}
     onLostPointerCapture={() => { gesture.current = null }}
-    onClick={e => { if (e.detail === 0 || !suppressClick.current) onOpen() }}>
+    onClick={e => {
+      if (e.detail !== 0 && suppressClick.current) return
+      setShowGreeting(false)
+      onOpen()
+    }}>
+    {showGreeting && <span className="bookie-greeting">
+      <strong>{greeting}</strong>
+      Mình có thể giúp gì cho bạn?
+    </span>}
     <img src={bookieMascot} alt="" className="bookie-launcher__mascot" draggable={false} />
     <span className="bookie-launcher__label">Bookie</span>
   </button>

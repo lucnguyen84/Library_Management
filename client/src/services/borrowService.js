@@ -1,8 +1,8 @@
 import { apiRequest } from './apiClient'
 
 export const borrowService = {
-  getMyBorrows(params) {
-    return apiRequest('/borrows/me', { params })
+  getMyBorrows(params, signal) {
+    return apiRequest('/borrows/me', { params, signal })
   },
   createBorrowRequest(bookId, pickupDate, note) {
     return apiRequest('/borrows', { method: 'POST', body: { book_id: bookId, pickup_date: pickupDate, reader_note: note } })
@@ -10,8 +10,8 @@ export const borrowService = {
   cancelBorrow(id) {
     return apiRequest(`/borrows/${id}/cancel`, { method: 'PATCH' })
   },
-  getAllBorrows(params) {
-    return apiRequest('/borrows', { params })
+  getAllBorrows(params, signal) {
+    return apiRequest('/borrows', { params, signal })
   },
   approveBorrow(id, payload) {
     return apiRequest(`/borrows/${id}/approve`, { method: 'PATCH', body: payload })
