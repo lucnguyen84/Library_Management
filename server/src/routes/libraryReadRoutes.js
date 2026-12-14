@@ -1,3 +1,4 @@
+import { MAX_ACTIVE_LOANS } from '../config/loanPolicy.js'
 import { Router } from 'express'
 import { pool } from '../config/db.js'
 import { authorize } from '../middlewares/authMiddleware.js'
@@ -60,7 +61,7 @@ export function createLibraryReadRouter(authenticate) {
          FROM borrow_records WHERE user_id = ? AND status IN ('pending','reserved','borrowing')`, [userId])
       if (active.some(row => row.book_id === book_id)) throw new AppError('Bạn đã có phiếu cho sách này.', 409)
       if (active.some(row => row.overdue)) throw new AppError('Bạn đang có sách quá hạn.', 409)
-      if (active.length >= 3) throw new AppError('Bạn đã đạt giới hạn 3 phiếu mượn.', 409)
+      if (active.length >= MAX_ACTIVE_LOANS) throw new AppError(`Bạn đã đạt giới hạn ${MAX_ACTIVE_LOANS} phiếu mượn.`, 409)
       const [copies] = await connection.execute(
         "SELECT id FROM book_copies WHERE book_id = ? AND status = 'available' LIMIT 1 FOR UPDATE", [book_id])
       if (!copies.length) throw new AppError('Hiện chưa có bản sách sẵn sàng.', 409)
@@ -121,13 +122,14 @@ export function createLibraryReadRouter(authenticate) {
       summary: {
         activeCount: rows.filter(row => ['pending', 'reserved', 'borrowing'].includes(row.status)).length,
         overdueCount: rows.filter(row => row.is_overdue).length,
-        maxActive: 3,
+        maxActive: MAX_ACTIVE_LOANS,
       },
     }
   })
 
   read('/borrows', staff, async ({ query: filters }) => ({
-    items: filterLoans(await query(loans + 'ORDER BY r.request_date DESC, r.id DESC'), filters),
+    items: filterLoans(await query(loans + (filters.status === 'pending'
+      ? 'ORDER BY r.request_date, r.id' : 'ORDER BY r.request_date DESC, r.id DESC')), filters),
   }))
 
   read('/users', staff, async ({ auth, query: filters }) => {

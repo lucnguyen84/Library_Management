@@ -33,6 +33,22 @@ export async function expireReservations(pool) {
 
 export function approveLoan(pool, id, staffId, copyId) {
   return processLoan(pool, id, 'pending', async (connection, loan) => {
+    // Serialize approvals for the same title before taking the queue snapshot.
+    const [available] = await connection.execute(
+      "SELECT id FROM book_copies WHERE book_id = ? AND status = 'available' ORDER BY id FOR UPDATE",
+      [loan.book_id]
+    )
+    if (!available.length) throw new AppError('Đầu sách đã hết bản sẵn sàng. Bạn có thể từ chối phiếu kèm lý do.', 409)
+    const [ahead] = await connection.execute(
+      `SELECT older.id FROM borrow_records older JOIN borrow_records current_loan ON current_loan.id = ?
+       WHERE older.book_id = current_loan.book_id AND older.status = 'pending'
+         AND (older.request_date, older.id) < (current_loan.request_date, current_loan.id)
+         AND DATE_ADD(COALESCE(older.pickup_date, CURRENT_DATE), INTERVAL 2 DAY) > NOW()
+       ORDER BY older.request_date, older.id`, [id]
+    )
+    if (ahead.length >= available.length) {
+      throw new AppError(`Chỉ còn ${available.length} bản sẵn sàng. Vui lòng xử lý phiếu #${ahead[0].id} gửi trước cho đầu sách này.`, 409)
+    }
     const [copy] = await connection.execute(
       "UPDATE book_copies SET status = 'reserved' WHERE id = ? AND book_id = ? AND status = 'available'",
       [copyId, loan.book_id]
@@ -58,7 +74,8 @@ export function confirmPickup(pool, id, staffId, phone, address) {
   return processLoan(pool, id, 'reserved', async (connection, loan) => {
     if (!loan.within_hold) throw new AppError('Phiếu đã hết thời gian giữ sách.', 409)
     const [[reader]] = await connection.execute('SELECT phone FROM users WHERE id = ?', [loan.user_id])
-    const contactPhone = reader?.phone?.trim() || phone || null
+    const contactPhone = reader?.phone?.trim() || phone
+    if (!contactPhone) throw new AppError('Vui lòng nhập số điện thoại của bạn đọc.', 400)
     const [copy] = await connection.execute(
       "UPDATE book_copies SET status = 'borrowed' WHERE id = ? AND status = 'reserved'", [loan.copy_id])
     if (!copy.affectedRows) throw new AppError('Bản sao không còn được giữ cho phiếu này.', 409)

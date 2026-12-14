@@ -240,7 +240,7 @@ export default function BookDetailPage() {
                   </div>
                 ) : (
                   <p className="text-xs text-muted">
-                    Hạn mức hiện tại: <strong>{memberContext?.activeLoansCount ?? 0}/3</strong> phiếu chờ &amp; đang
+                    Hạn mức hiện tại: <strong>{memberContext?.activeLoansCount ?? 0}/{memberContext?.maxActiveLoans ?? 5}</strong> phiếu chờ &amp; đang
                     mượn.
                   </p>
                 )}
@@ -258,8 +258,8 @@ export default function BookDetailPage() {
           </div>
         </div>
 
-        <div className="form-stack" style={{ gap: 'var(--space-5)' }}>
-          <div>
+        <div className="form-stack book-detail-content">
+          <header className="book-detail-heading">
             <span className="page-header__eyebrow">{book.category_name}</span>
             <h1>{book.title}</h1>
             <p style={{ marginTop: '0.4rem', fontSize: '1.05rem', color: 'var(--color-text-secondary)' }}>
@@ -271,7 +271,7 @@ export default function BookDetailPage() {
                 (Điểm trung bình chỉ tính trên các đánh giá đang hiển thị)
               </span>
             </div>
-          </div>
+          </header>
 
           <div className="meta-list">
             <div>

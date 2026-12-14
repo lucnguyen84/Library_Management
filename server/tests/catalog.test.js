@@ -152,7 +152,7 @@ function createFakeCatalogModel() {
     async getMemberBookContext(userId, bookId) {
       return {
         activeLoansCount: 1,
-        maxActiveLoans: 3,
+        maxActiveLoans: 5,
         hasOverdue: false,
         activeLoanForBook: null,
         canReview: userId === 1 && bookId === 1,
@@ -250,7 +250,7 @@ describe('Catalog API (/api/books, /api/categories, /api/authors)', () => {
     assert.equal(memberRes.status, 200)
     assert.deepEqual(memberRes.data.copies, [])
     assert.equal(memberRes.data.memberContext.canReview, true)
-    assert.equal(memberRes.data.memberContext.maxActiveLoans, 3)
+    assert.equal(memberRes.data.memberContext.maxActiveLoans, 5)
 
     const librarianToken = signAccessToken({ id: 2, role: 'librarian' }, TEST_JWT_SECRET, '1h')
     const staffRes = await requestJson(baseUrl, '/api/books/1', { token: librarianToken })

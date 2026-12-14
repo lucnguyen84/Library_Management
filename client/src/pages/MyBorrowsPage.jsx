@@ -37,7 +37,7 @@ export default function MyBorrowsPage() {
   const toast = useToast()
   const [statusFilter, setStatusFilter] = useState('')
   const [records, setRecords] = useState([])
-  const [summary, setSummary] = useState({ activeCount: 0, maxActive: 3, overdueCount: 0 })
+  const [summary, setSummary] = useState({ activeCount: 0, maxActive: 5, overdueCount: 0 })
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
 

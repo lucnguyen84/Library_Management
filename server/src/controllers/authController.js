@@ -2,7 +2,13 @@
  * Creates Express route handlers for authentication endpoints.
  */
 export function createAuthController(authService) {
+  const resetHandler = method => async (req, res, next) => {
+    try { res.json(await authService[method](req.body)) } catch (err) { next(err) }
+  }
   return {
+    requestReset: resetHandler('requestReset'),
+    verifyReset: resetHandler('verifyReset'),
+    completeReset: resetHandler('completeReset'),
     async register(req, res, next) {
       try {
         const result = await authService.register(req.body)
