@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react'
+import Pagination, { usePagination } from '../components/ui/Pagination'
 import { Link } from 'react-router-dom'
 import {
   MagnifyingGlass,
@@ -14,11 +15,10 @@ import { useAuth } from '../context/AuthContext'
 import { useToast } from '../context/ToastContext'
 import {
   BORROW_STATUS_META,
-  addDaysToToday,
+  COPY_STATUS_META,
   formatDate,
   formatDateTime,
   getEffectiveBorrowStatus,
-  toInputDate,
 } from '../utils/formatters'
 import Badge from '../components/ui/Badge'
 import Button from '../components/ui/Button'
@@ -29,6 +29,7 @@ import { EmptyState, ErrorState, TableSkeleton } from '../components/ui/StateVie
 const TABS = [
   { key: '', label: 'Tất cả' },
   { key: 'pending', label: 'Chờ duyệt' },
+  { key: 'reserved', label: 'Chờ nhận' },
   { key: 'borrowing', label: 'Đang mượn' },
   { key: 'overdue', label: 'Quá hạn' },
   { key: 'returned', label: 'Đã trả' },
@@ -44,6 +45,7 @@ export default function BorrowQueuePage() {
   const [statusFilter, setStatusFilter] = useState(canProcess ? 'pending' : '')
   const [search, setSearch] = useState('')
   const [records, setRecords] = useState([])
+  const [detail, setDetail] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
 
@@ -52,7 +54,8 @@ export default function BorrowQueuePage() {
   const [availableCopies, setAvailableCopies] = useState([])
   const [loadingCopies, setLoadingCopies] = useState(false)
   const [selectedCopyId, setSelectedCopyId] = useState('')
-  const [dueDate, setDueDate] = useState(addDaysToToday(14))
+  const [pickupTarget, setPickupTarget] = useState(null)
+  const [pickupAddress, setPickupAddress] = useState('')
   const [actionError, setActionError] = useState('')
   const [busy, setBusy] = useState(false)
 
@@ -83,24 +86,29 @@ export default function BorrowQueuePage() {
     return () => clearTimeout(t)
   }, [loadBorrows])
 
-  const openApproveModal = async (rec) => {
+  const openApproveModal = (rec) => {
     setApproveTarget(rec)
-    setDueDate(addDaysToToday(14))
     setActionError('')
     setSelectedCopyId('')
+    setAvailableCopies([])
     setLoadingCopies(true)
-    try {
-      const res = await bookService.getBookCopies(rec.book_id)
+  }
+
+  useEffect(() => {
+    if (!approveTarget) return
+    let active = true
+    bookService.getBookCopies(approveTarget.book_id).then(res => {
+      if (!active) return
       const avail = (res.items || []).filter((c) => c.status === 'available')
       setAvailableCopies(avail)
       if (avail.length > 0) setSelectedCopyId(String(avail[0].id))
-    } catch (err) {
-      setActionError(err.message)
-      setAvailableCopies([])
-    } finally {
-      setLoadingCopies(false)
-    }
-  }
+    }).catch(err => {
+      if (active) setActionError(err.message)
+    }).finally(() => {
+      if (active) setLoadingCopies(false)
+    })
+    return () => { active = false }
+  }, [approveTarget])
 
   const handleApprove = async (e) => {
     e.preventDefault()
@@ -108,20 +116,48 @@ export default function BorrowQueuePage() {
       setActionError('Vui lòng chọn một bản sao còn sẵn để giao.')
       return
     }
-    if (!dueDate || dueDate < toInputDate(new Date())) {
-      setActionError('Hạn trả phải từ hôm nay trở về sau.')
-      return
-    }
     setBusy(true)
     setActionError('')
     try {
       await borrowService.approveBorrow(approveTarget.id, {
         copy_id: Number(selectedCopyId),
-        due_date: dueDate,
       })
-      toast.success(`Đã duyệt giao sách cho ${approveTarget.user_name}.`)
+      toast.success(`Đã duyệt và giữ sách cho ${approveTarget.user_name}.`)
       setApproveTarget(null)
-      await loadBorrows()
+      setStatusFilter('reserved')
+      if (statusFilter === 'reserved') await loadBorrows()
+    } catch (err) {
+      setActionError(err.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const openPickupModal = (rec) => {
+    setPickupTarget(rec)
+    setPickupAddress('')
+    setActionError('')
+  }
+
+  const handlePickup = async (e) => {
+    e.preventDefault()
+    if (busy) return
+    const trimmedAddress = pickupAddress.trim()
+    if (!trimmedAddress) {
+      setActionError('Vui lòng nhập địa chỉ do bạn đọc cung cấp.')
+      return
+    }
+    setBusy(true)
+    setActionError('')
+    try {
+      await borrowService.confirmPickup(pickupTarget.id, {
+        ...(pickupTarget?.reader_phone ? { phone: pickupTarget.reader_phone } : {}),
+        address: trimmedAddress,
+      })
+      setPickupTarget(null)
+      setStatusFilter('borrowing')
+      if (statusFilter === 'borrowing') await loadBorrows()
+      toast.success('Đã xác nhận giao sách. Hạn trả là 14 ngày kể từ hôm nay.')
     } catch (err) {
       setActionError(err.message)
     } finally {
@@ -181,6 +217,8 @@ export default function BorrowQueuePage() {
     }
   }
 
+  const list = usePagination(records, [statusFilter, search])
+
   return (
     <div>
       <section className="page-header">
@@ -191,7 +229,7 @@ export default function BorrowQueuePage() {
           <h1>{canProcess ? 'Duyệt mượn và nhận trả sách' : 'Lịch sử mượn trả toàn thư viện'}</h1>
           <p className="page-header__desc">
             {canProcess
-              ? 'Chọn mã bản sao vật lý khi giao sách, đặt hạn trả, từ chối kèm lý do hoặc đóng phiếu và ghi nhận tình trạng sách khi bạn đọc trả.'
+              ? 'Duyệt giữ bản sao hoặc từ chối kèm lý do. Khi bạn đọc đến quầy, xác nhận giao sách trong mục Chờ nhận. Hạn trả là 14 ngày kể từ ngày giao.'
               : 'Quản trị viên xem lịch sử giao dịch mượn trả. Thao tác duyệt và nhận trả do Thủ thư thực hiện.'}
           </p>
         </div>
@@ -252,91 +290,22 @@ export default function BorrowQueuePage() {
               <tr>
                 <th>Mã phiếu</th>
                 <th>Bạn đọc</th>
-                <th>Đầu sách &amp; Mã vạch</th>
+                <th>Đầu sách</th>
                 <th>Trạng thái</th>
-                <th>Mốc thời gian</th>
-                <th>Ghi chú / Người xử lý</th>
-                {canProcess ? <th>Thao tác</th> : null}
+                <th>Thao tác</th>
               </tr>
             </thead>
             <tbody>
-              {records.map((rec) => {
+              {list.items.map((rec) => {
                 const eff = getEffectiveBorrowStatus(rec)
                 const meta = BORROW_STATUS_META[eff] || { label: eff, tone: 'neutral' }
                 return (
                   <tr key={rec.id}>
                     <td className="mono">#{rec.id}</td>
-                    <td>
-                      <div style={{ fontWeight: 600 }}>{rec.user_name}</div>
-                      <div className="text-xs text-muted">{rec.user_email}</div>
-                    </td>
-                    <td>
-                      <Link to={`/books/${rec.book_id}`} style={{ fontWeight: 600 }}>
-                        {rec.book_title}
-                      </Link>
-                      <div className="text-xs text-muted">
-                        Bản sao:{' '}
-                        {rec.copy_barcode ? (
-                          <span className="mono" style={{ fontWeight: 600, color: 'var(--color-text)' }}>
-                            {rec.copy_barcode}
-                          </span>
-                        ) : (
-                          'Chưa gán'
-                        )}
-                      </div>
-                    </td>
-                    <td>
-                      <Badge
-                        tone={meta.tone}
-                        icon={eff === 'overdue' ? <WarningCircle size={13} weight="fill" /> : null}
-                      >
-                        {meta.label}
-                      </Badge>
-                    </td>
-                    <td className="text-xs">
-                      <div>Yêu cầu: {formatDateTime(rec.request_date)}</div>
-                      {rec.due_date ? (
-                        <div style={{ color: eff === 'overdue' ? 'var(--color-danger)' : undefined, fontWeight: eff === 'overdue' ? 600 : 400 }}>
-                          Hạn trả: {formatDate(rec.due_date)}
-                        </div>
-                      ) : null}
-                      {rec.return_date ? <div>Đã trả: {formatDate(rec.return_date)}</div> : null}
-                    </td>
-                    <td className="text-xs" style={{ maxWidth: '220px' }}>
-                      {rec.reject_reason ? (
-                        <div style={{ color: 'var(--color-danger)' }}>Từ chối: {rec.reject_reason}</div>
-                      ) : null}
-                      {rec.processed_by_name ? (
-                        <div className="text-muted">Xử lý: {rec.processed_by_name}</div>
-                      ) : (
-                        <span className="text-muted">—</span>
-                      )}
-                    </td>
-                    {canProcess ? (
-                      <td>
-                        <div className="table-actions">
-                          {rec.status === 'pending' ? (
-                            <>
-                              <Button variant="primary" size="sm" onClick={() => openApproveModal(rec)}>
-                                <CheckCircle size={14} aria-hidden="true" />
-                                Duyệt &amp; giao
-                              </Button>
-                              <Button variant="danger-outline" size="sm" onClick={() => openRejectModal(rec)}>
-                                <XCircle size={14} aria-hidden="true" />
-                                Từ chối
-                              </Button>
-                            </>
-                          ) : rec.status === 'borrowing' ? (
-                            <Button variant="accent" size="sm" onClick={() => openReturnModal(rec)}>
-                              <ArrowUUpLeft size={14} aria-hidden="true" />
-                              Nhận trả
-                            </Button>
-                          ) : (
-                            <span className="text-xs text-muted">Đã đóng</span>
-                          )}
-                        </div>
-                      </td>
-                    ) : null}
+                    <td>{rec.user_name}</td>
+                    <td><Link to={`/books/${rec.book_id}`}>{rec.book_title}</Link></td>
+                    <td><Badge tone={meta.tone}>{meta.label}</Badge></td>
+                    <td><Button variant="secondary" size="sm" aria-label={`Chi tiết phiếu #${rec.id}`} onClick={() => setDetail(rec)}>Chi tiết</Button></td>
                   </tr>
                 )
               })}
@@ -344,12 +313,65 @@ export default function BorrowQueuePage() {
           </table>
         </div>
       )}
+      {!loading && !error && <Pagination list={list} label="phiếu mượn trả" />}
 
+      {detail && (
+        <Modal isOpen size="lg" onClose={() => setDetail(null)} title={`Chi tiết phiếu #${detail.id}`}
+          footer={<div className="table-actions">
+            <Button variant="secondary" onClick={() => setDetail(null)}>Đóng</Button>
+            {canProcess && (<>
+            {detail.status === 'pending' ? (
+              <>
+                <Button variant="primary" size="sm" onClick={() => { setDetail(null); openApproveModal(detail) }}>
+                  <CheckCircle size={14} aria-hidden="true" />
+                  Duyệt giữ sách
+                </Button>
+                <Button variant="danger-outline" size="sm" onClick={() => { setDetail(null); openRejectModal(detail) }}>
+                  <XCircle size={14} aria-hidden="true" />
+                  Từ chối
+                </Button>
+              </>
+            ) : detail.status === 'reserved' ? (
+              <Button variant="primary" size="sm" onClick={() => { setDetail(null); openPickupModal(detail) }}>
+                Xác nhận giao sách
+              </Button>
+            ) : detail.status === 'borrowing' ? (
+              <Button variant="accent" size="sm" onClick={() => { setDetail(null); openReturnModal(detail) }}>
+                <ArrowUUpLeft size={14} aria-hidden="true" />
+                Nhận trả
+              </Button>
+            ) : (
+              null
+            )}
+
+            </>)}
+          </div>}>
+          <dl className="meta-list loan-details">
+            {[
+              ['Đầu sách', detail.book_title], ['Tác giả', detail.book_author],
+              ['Mã vạch bản sao', detail.copy_barcode || 'Chưa gán'],
+              ['Tình trạng bản sao hiện tại', COPY_STATUS_META[detail.copy_status]?.label],
+              ['Trạng thái phiếu', BORROW_STATUS_META[getEffectiveBorrowStatus(detail)]?.label],
+              ['Bạn đọc', detail.user_name], ['Email', detail.user_email], ['Điện thoại', detail.reader_phone],
+              ['Ngày yêu cầu', formatDateTime(detail.request_date)], ['Ngày hẹn lấy', formatDate(detail.pickup_date)],
+              ['Ngày duyệt', formatDateTime(detail.approved_date)], ['Giữ đến', formatDateTime(detail.hold_until)],
+              ['Ngày giao', formatDateTime(detail.received_at)], ['Hạn trả', formatDate(detail.due_date)],
+              ['Ngày trả', formatDateTime(detail.return_date)], ['Điện thoại khi nhận', detail.pickup_phone],
+              ['Địa chỉ khi nhận', detail.pickup_address], ['Ghi chú của bạn đọc', detail.reader_note],
+              ['Người xử lý', detail.processed_by_name],
+              ...(detail.reject_reason ? [[detail.status === 'cancelled' ? 'Lý do hủy' : 'Lý do từ chối', detail.reject_reason]] : []),
+            ].map(([label, value]) => <div key={label}>
+              <dt className="meta-item__label">{label}</dt>
+              <dd className="meta-item__value">{value || '—'}</dd>
+            </div>)}
+          </dl>
+        </Modal>
+      )}
       {/* APPROVE MODAL */}
       <Modal
         isOpen={Boolean(approveTarget)}
         onClose={() => setApproveTarget(null)}
-        title="Duyệt phiếu &amp; giao bản sao"
+        title="Duyệt phiếu và giữ bản sao"
         footer={
           <>
             <Button variant="secondary" onClick={() => setApproveTarget(null)} disabled={busy}>
@@ -361,7 +383,7 @@ export default function BorrowQueuePage() {
               form="approve-borrow-form"
               disabled={busy || loadingCopies || availableCopies.length === 0}
             >
-              {busy ? 'Đang xử lý...' : 'Xác nhận giao sách'}
+              {busy ? 'Đang xử lý...' : 'Xác nhận giữ sách'}
             </Button>
           </>
         }
@@ -413,14 +435,90 @@ export default function BorrowQueuePage() {
             )}
           </FormField>
 
-          <FormField id="approve-due" label="Hạn trả sách" required hint="Mặc định 14 ngày kể từ hôm nay">
+          <p className="text-sm text-muted">Giữ sách đến hết ngày kế tiếp ngày hẹn lấy. Hạn trả được tính khi giao sách.</p>
+        </form>
+      </Modal>
+
+      {/* PICKUP MODAL */}
+      <Modal
+        isOpen={Boolean(pickupTarget)}
+        onClose={() => { if (!busy) setPickupTarget(null) }}
+        title="Giao sách cho bạn đọc"
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setPickupTarget(null)} disabled={busy}>
+              Hủy
+            </Button>
+            <Button variant="primary" type="submit" form="pickup-borrow-form" disabled={busy}>
+              {busy ? 'Đang xử lý...' : 'Xác nhận bạn đọc đã nhận sách'}
+            </Button>
+          </>
+        }
+      >
+        <form id="pickup-borrow-form" className="form-stack" onSubmit={handlePickup} noValidate>
+          <div className="meta-list">
+            <div>
+              <div className="meta-item__label">Bạn đọc</div>
+              <div className="meta-item__value">{pickupTarget?.user_name}</div>
+            </div>
+            <div>
+              <div className="meta-item__label">Đầu sách · Mã vạch</div>
+              <div className="meta-item__value">
+                {pickupTarget?.book_title} · <span className="mono">{pickupTarget?.copy_barcode}</span>
+              </div>
+            </div>
+          </div>
+
+          {actionError ? (
+            <div className="alert alert--danger" role="alert">
+              <WarningCircle size={18} style={{ flexShrink: 0 }} aria-hidden="true" />
+              <span>{actionError}</span>
+            </div>
+          ) : null}
+
+          <FormField
+            id="pickup-email"
+            label="Gmail"
+            hint="Tự động lấy từ tài khoản bạn đọc tạo phiếu mượn."
+          >
             <input
-              id="approve-due"
-              type="date"
+              id="pickup-email"
               className="field__input"
-              min={toInputDate(new Date())}
-              value={dueDate}
-              onChange={(e) => setDueDate(e.target.value)}
+              type="email"
+              value={pickupTarget?.user_email || ''}
+              readOnly
+            />
+          </FormField>
+
+          <FormField
+            id="pickup-phone"
+            label="Số điện thoại"
+            hint="Tự động lấy từ thông tin tài khoản bạn đọc tạo phiếu mượn."
+          >
+            <input
+              id="pickup-phone"
+              className="field__input"
+              type="tel"
+              value={pickupTarget?.reader_phone || 'Chưa cập nhật'}
+              readOnly
+            />
+          </FormField>
+
+          <FormField
+            id="pickup-address"
+            label="Địa chỉ bạn đọc"
+            required
+            hint="Bắt buộc bạn đọc đọc trực tiếp cho thủ thư nhập."
+          >
+            <input
+              id="pickup-address"
+              className="field__input"
+              name="address"
+              maxLength={255}
+              value={pickupAddress}
+              onChange={(e) => setPickupAddress(e.target.value)}
+              required
+              placeholder="Ví dụ: Số 12, đường Nguyễn Trãi, Hà Nội"
             />
           </FormField>
         </form>

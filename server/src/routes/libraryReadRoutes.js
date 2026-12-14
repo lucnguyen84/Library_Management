@@ -5,10 +5,8 @@ import { AppError } from '../utils/appError.js'
 
 const overdue = "COALESCE(r.status = 'borrowing' AND r.due_date < CURRENT_DATE, 0)"
 const loans = `
-  SELECT r.id, r.user_id, r.book_id, r.copy_id, r.status, r.request_date,
-         r.approved_date, DATE_FORMAT(r.due_date, '%Y-%m-%d') AS due_date,
-         r.return_date, r.reject_reason, r.processed_by,
-         u.full_name AS user_name, u.email AS user_email, b.title AS book_title,
+  SELECT r.*, DATE_FORMAT(r.due_date, '%Y-%m-%d') AS due_date,
+         u.full_name AS user_name, u.phone AS reader_phone, u.email AS user_email, b.title AS book_title,
          a.name AS book_author, b.cover_url AS book_cover_url, c.barcode AS copy_barcode,
          c.status AS copy_status, p.full_name AS processed_by_name, ${overdue} AS is_overdue
   FROM borrow_records r JOIN users u ON u.id = r.user_id
@@ -37,6 +35,51 @@ function filterLoans(rows, { status, search = '' }) {
 export function createLibraryReadRouter(authenticate) {
   const router = Router()
   const staff = authorize('librarian', 'admin')
+
+  router.post('/borrows', authenticate, authorize('member'), async (req, res, next) => {
+    let connection
+    try {
+      const { book_id, pickup_date, reader_note = '' } = req.body || {}
+      const date = new Date(pickup_date + 'T00:00:00Z')
+      if (!Number.isSafeInteger(book_id) || book_id < 1 ||
+          typeof pickup_date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(pickup_date) ||
+          !Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== pickup_date) {
+        throw new AppError('Vui lòng chọn sách và ngày lấy hợp lệ.', 400)
+      }
+      if (typeof reader_note !== 'string' || reader_note.length > 500) {
+        throw new AppError('Ghi chú tối đa 500 ký tự.', 400)
+      }
+      connection = await pool.getConnection()
+      await connection.beginTransaction()
+      const userId = req.auth.userId
+      await connection.execute('SELECT id FROM users WHERE id = ? FOR UPDATE', [userId])
+      const [[{ past }]] = await connection.execute('SELECT DATE(?) < CURRENT_DATE AS past', [pickup_date])
+      if (past) throw new AppError('Ngày lấy sách phải từ hôm nay trở đi.', 400)
+      const [active] = await connection.execute(
+        `SELECT book_id, status = 'borrowing' AND due_date < CURRENT_DATE AS overdue
+         FROM borrow_records WHERE user_id = ? AND status IN ('pending','reserved','borrowing')`, [userId])
+      if (active.some(row => row.book_id === book_id)) throw new AppError('Bạn đã có phiếu cho sách này.', 409)
+      if (active.some(row => row.overdue)) throw new AppError('Bạn đang có sách quá hạn.', 409)
+      if (active.length >= 3) throw new AppError('Bạn đã đạt giới hạn 3 phiếu mượn.', 409)
+      const [copies] = await connection.execute(
+        "SELECT id FROM book_copies WHERE book_id = ? AND status = 'available' LIMIT 1 FOR UPDATE", [book_id])
+      if (!copies.length) throw new AppError('Hiện chưa có bản sách sẵn sàng.', 409)
+      const [result] = await connection.execute(
+        'INSERT INTO borrow_records (user_id, book_id, pickup_date, reader_note) VALUES (?, ?, ?, ?)',
+        [userId, book_id, pickup_date, reader_note.trim() || null])
+      await connection.commit()
+      res.status(201).json({ id: result.insertId, status: 'pending' })
+    } catch (error) {
+      if (connection) await connection.rollback()
+      if (error.code === 'ER_BAD_FIELD_ERROR' && /pickup_date|reader_note/.test(error.message)) {
+        next(new AppError('Thư viện đang cập nhật cơ sở dữ liệu cho phiếu mượn. Vui lòng thử lại sau.', 503))
+      } else {
+        next(error)
+      }
+    } finally {
+      connection?.release()
+    }
+  })
 
   function read(path, roleCheck, handler) {
     router.get(path, authenticate, roleCheck, async (req, res, next) => {
@@ -76,7 +119,7 @@ export function createLibraryReadRouter(authenticate) {
     return {
       items: filterLoans(rows, filters),
       summary: {
-        activeCount: rows.filter(row => ['pending', 'borrowing'].includes(row.status)).length,
+        activeCount: rows.filter(row => ['pending', 'reserved', 'borrowing'].includes(row.status)).length,
         overdueCount: rows.filter(row => row.is_overdue).length,
         maxActive: 3,
       },
@@ -91,7 +134,7 @@ export function createLibraryReadRouter(authenticate) {
     const role = auth.role === 'librarian' ? 'member' : filters.role
     const rows = await query(`
       SELECT ${users}, COUNT(r.id) AS total_loans,
-             COUNT(CASE WHEN r.status IN ('pending', 'borrowing') THEN 1 END) AS active_loans,
+             COUNT(CASE WHEN r.status IN ('pending', 'reserved', 'borrowing') THEN 1 END) AS active_loans,
              COUNT(CASE WHEN ${overdue} THEN 1 END) AS overdue_loans
       FROM users u LEFT JOIN borrow_records r ON r.user_id = u.id
       GROUP BY u.id ORDER BY u.created_at DESC, u.id DESC
@@ -123,6 +166,7 @@ export function createLibraryReadRouter(authenticate) {
         COUNT(CASE WHEN status = 'rejected' THEN 1 END) AS rejectedCount FROM borrow_records`),
       query(`SELECT COUNT(*) AS total,
         COUNT(CASE WHEN status = 'available' THEN 1 END) AS available,
+        COUNT(CASE WHEN status = 'reserved' THEN 1 END) AS reserved,
         COUNT(CASE WHEN status = 'borrowed' THEN 1 END) AS borrowed,
         COUNT(CASE WHEN status = 'damaged' THEN 1 END) AS damaged,
         COUNT(CASE WHEN status = 'lost' THEN 1 END) AS lost FROM book_copies`),

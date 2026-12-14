@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react'
+import Pagination, { usePagination } from '../components/ui/Pagination'
 import { Link } from 'react-router-dom'
 import {
   Clock,
@@ -57,6 +58,9 @@ export default function StatisticsPage() {
   useEffect(() => {
     loadStats()
   }, [loadStats])
+
+  const overdueList = usePagination(data?.operations.overdueRecords || [], [user?.id])
+  const categoryList = usePagination(data?.operations.categoryDistribution || [], [user?.id])
 
   if (loading) return <TableSkeleton rows={6} />
   if (error || !data) return <ErrorState message={error} onRetry={loadStats} />
@@ -136,6 +140,7 @@ export default function StatisticsPage() {
           </div>
           <div className="form-stack" style={{ gap: 'var(--space-3)' }}>
             <MetricBar label="Sẵn sàng cho mượn (available)" value={operations.copyBreakdown.available} max={copyTotal} tone="success" />
+            <MetricBar label="Đang giữ chờ nhận" value={operations.copyBreakdown.reserved || 0} max={copyTotal} tone="accent" />
             <MetricBar label="Đang cho mượn (borrowed)" value={operations.copyBreakdown.borrowed} max={copyTotal} tone="primary" />
             <MetricBar label="Hư hỏng (damaged)" value={operations.copyBreakdown.damaged} max={copyTotal} tone="accent" />
             <MetricBar label="Mất sách (lost)" value={operations.copyBreakdown.lost} max={copyTotal} tone="danger" />
@@ -145,7 +150,7 @@ export default function StatisticsPage() {
         <section className="card card--padded form-stack">
           <h2>Phân bổ theo thể loại</h2>
           <div className="form-stack" style={{ gap: 'var(--space-3)' }}>
-            {operations.categoryDistribution.map((cat) => (
+            {categoryList.items.map((cat) => (
               <MetricBar
                 key={cat.id}
                 label={`${cat.name} (${cat.borrowCount} lượt mượn)`}
@@ -155,6 +160,7 @@ export default function StatisticsPage() {
               />
             ))}
           </div>
+          <Pagination list={categoryList} label="phân bổ theo thể loại" />
         </section>
       </div>
 
@@ -188,7 +194,7 @@ export default function StatisticsPage() {
                 </tr>
               </thead>
               <tbody>
-                {operations.overdueRecords.map((rec) => (
+                {overdueList.items.map((rec) => (
                   <tr key={rec.id}>
                     <td>
                       <div style={{ fontWeight: 600 }}>{rec.user_name}</div>
@@ -209,6 +215,7 @@ export default function StatisticsPage() {
             </table>
           </div>
         )}
+        <Pagination list={overdueList} label="phiếu quá hạn" />
       </section>
 
       {/* Admin-only Account Statistics */}

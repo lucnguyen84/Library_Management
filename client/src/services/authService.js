@@ -4,6 +4,12 @@ export const authService = {
   register(payload) {
     return apiRequest('/auth/register', { method: 'POST', body: payload })
   },
+  verifyRegistration(payload) {
+    return apiRequest('/auth/register/verify', { method: 'POST', body: payload })
+  },
+  cancelRegistration(challengeId) {
+    return apiRequest('/auth/register/cancel', { method: 'POST', body: { challengeId } })
+  },
   login(payload) {
     return apiRequest('/auth/login', { method: 'POST', body: payload })
   },

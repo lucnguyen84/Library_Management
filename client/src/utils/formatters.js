@@ -22,6 +22,16 @@ export function formatDateTime(value) {
   }).format(d)
 }
 
+export function formatReviewDate(review) {
+  if (!review) return '—'
+  const createdMs = review.created_at ? new Date(review.created_at).getTime() : NaN
+  const updatedMs = review.updated_at ? new Date(review.updated_at).getTime() : NaN
+  const isEdited = Number.isFinite(createdMs) && Number.isFinite(updatedMs) && updatedMs > createdMs
+  const targetDate = isEdited ? review.updated_at : (review.created_at || review.updated_at)
+  const formatted = formatDate(targetDate)
+  return isEdited ? `Đã sửa ${formatted}` : formatted
+}
+
 export function toInputDate(date = new Date()) {
   const d = new Date(date)
   const y = d.getFullYear()
@@ -49,6 +59,7 @@ export function getEffectiveBorrowStatus(record) {
 }
 
 export const BORROW_STATUS_META = {
+  reserved: { label: 'Chờ nhận sách', tone: 'info' },
   pending: { label: 'Chờ duyệt', tone: 'warning' },
   borrowing: { label: 'Đang mượn', tone: 'info' },
   overdue: { label: 'Quá hạn', tone: 'danger' },
@@ -59,6 +70,7 @@ export const BORROW_STATUS_META = {
 
 export const COPY_STATUS_META = {
   available: { label: 'Sẵn sàng', tone: 'success' },
+  reserved: { label: 'Đang giữ chỗ', tone: 'warning' },
   borrowed: { label: 'Đang cho mượn', tone: 'info' },
   damaged: { label: 'Hư hỏng', tone: 'warning' },
   lost: { label: 'Mất sách', tone: 'danger' },

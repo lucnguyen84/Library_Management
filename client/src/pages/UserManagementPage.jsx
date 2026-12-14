@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react'
+import Pagination, { usePagination } from '../components/ui/Pagination'
 import {
   MagnifyingGlass,
   UserPlus,
@@ -100,6 +101,8 @@ export default function UserManagementPage() {
       setCreateOpen(false)
       await loadUsers()
     } catch (err) {
+      if (err.details) setFieldErrors(err.details)
+      else if (err.status === 409) setFieldErrors({ email: err.message })
       toast.error(err.message)
     } finally {
       setCreating(false)
@@ -138,16 +141,15 @@ export default function UserManagementPage() {
     }
   }
 
+  const list = usePagination(users, [search, roleFilter, statusFilter])
+
   return (
     <div>
       <section className="page-header">
         <div>
           <div className="page-header__eyebrow">Quản trị hệ thống</div>
           <h1>Quản lý tài khoản và phân quyền</h1>
-          <p className="page-header__desc">
-            Tạo tài khoản thủ thư, điều chỉnh vai trò hoặc khóa/mở tài khoản. Hệ thống tự động chặn thao tác tự khóa
-            hoặc tự hạ quyền của chính quản trị viên đang đăng nhập.
-          </p>
+          
         </div>
         <Button variant="primary" onClick={openCreateModal}>
           <UserPlus size={16} aria-hidden="true" />
@@ -228,7 +230,7 @@ export default function UserManagementPage() {
               </tr>
             </thead>
             <tbody>
-              {users.map((u) => {
+              {list.items.map((u) => {
                 const isSelf = u.id === currentUser?.id
                 const statusMeta = USER_STATUS_META[u.status] || { label: u.status, tone: 'neutral' }
                 return (
@@ -298,6 +300,7 @@ export default function UserManagementPage() {
           </table>
         </div>
       )}
+      {!loading && !error && <Pagination list={list} label="tài khoản" />}
 
       {/* CREATE ACCOUNT MODAL */}
       <Modal

@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import ReadingAssistant from '../ReadingAssistant'
 import {
   BookOpen,
   Books,
@@ -208,7 +209,7 @@ export default function AppShell() {
                   </Link>
                   <Link to="/register" className="nav-link" onClick={() => setMobileMenuOpen(false)}>
                     <UserPlus size={17} aria-hidden="true" />
-                    <span>Đăng ký tài khoản bạn đọc</span>
+                    <span>Đăng ký tài khoản</span>
                   </Link>
                 </>
               )}
@@ -241,6 +242,7 @@ export default function AppShell() {
         </main>
       </div>
 
+      {!isAuthPage && <ReadingAssistant key={user?.id ?? 'guest'} />}
       <footer className="app-footer">
         <div className="app-footer__inner">
           <span>

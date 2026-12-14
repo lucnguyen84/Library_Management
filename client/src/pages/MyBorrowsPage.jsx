@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react'
+import Pagination, { usePagination } from '../components/ui/Pagination'
 import { Link } from 'react-router-dom'
 import {
   Books,
@@ -24,6 +25,7 @@ import { EmptyState, ErrorState, TableSkeleton } from '../components/ui/StateVie
 const STATUS_TABS = [
   { key: '', label: 'Tất cả' },
   { key: 'pending', label: 'Chờ duyệt' },
+  { key: 'reserved', label: 'Chờ nhận' },
   { key: 'borrowing', label: 'Đang mượn' },
   { key: 'overdue', label: 'Quá hạn' },
   { key: 'returned', label: 'Đã trả' },
@@ -75,15 +77,14 @@ export default function MyBorrowsPage() {
     }
   }
 
+  const list = usePagination(records, [statusFilter])
+
   return (
     <div>
       <section className="page-header">
         <div>
-          <div className="page-header__eyebrow">Khu vực bạn đọc</div>
+          <div className="page-header__eyebrow"></div>
           <h1>Phiếu mượn của tôi</h1>
-          <p className="page-header__desc">
-            Theo dõi trạng thái duyệt phiếu, mã bản sao được giao, hạn trả và lịch sử mượn sách của bạn.
-          </p>
         </div>
         <Link to="/" className="btn btn--primary">
           <Books size={16} aria-hidden="true" />
@@ -100,7 +101,7 @@ export default function MyBorrowsPage() {
           <div className="stat-card__value">
             {summary.activeCount} / {summary.maxActive}
           </div>
-          <div className="stat-card__sub">Tính gộp phiếu chờ duyệt và đang mượn</div>
+          <div className="stat-card__sub">Tính gộp phiếu chờ duyệt, chờ nhận và đang mượn</div>
         </div>
 
         <div className="stat-card">
@@ -184,7 +185,7 @@ export default function MyBorrowsPage() {
               </tr>
             </thead>
             <tbody>
-              {records.map((rec) => {
+              {list.items.map((rec) => {
                 const eff = getEffectiveBorrowStatus(rec)
                 const meta = BORROW_STATUS_META[eff] || { label: eff, tone: 'neutral' }
                 return (
@@ -193,6 +194,8 @@ export default function MyBorrowsPage() {
                       <Link to={`/books/${rec.book_id}`} style={{ fontWeight: 600 }}>
                         {rec.book_title}
                       </Link>
+                      {rec.pickup_date && <div className="text-xs">Ngày lấy sách: {formatDate(rec.pickup_date)}</div>}
+                      {rec.reader_note && <div className="text-xs text-muted">Ghi chú: {rec.reader_note}</div>}
                       <div className="text-xs text-muted">{rec.book_author}</div>
                     </td>
                     <td>
@@ -227,7 +230,7 @@ export default function MyBorrowsPage() {
                           Hạn: {formatDate(rec.due_date)}
                         </div>
                       ) : (
-                        <span className="text-muted">Chưa gán</span>
+                        <span className="text-muted">{rec.status === 'reserved' ? 'Giữ đến ' + formatDateTime(rec.hold_until) : 'Chưa gán'}</span>
                       )}
                       {rec.return_date ? (
                         <div className="text-xs text-muted">Trả: {formatDate(rec.return_date)}</div>
@@ -235,7 +238,7 @@ export default function MyBorrowsPage() {
                     </td>
                     <td className="text-sm" style={{ maxWidth: '240px' }}>
                       {rec.reject_reason ? (
-                        <span style={{ color: 'var(--color-danger)' }}>Lý do từ chối: {rec.reject_reason}</span>
+                        <span style={{ color: 'var(--color-danger)' }}>{rec.status === 'cancelled' ? 'Lý do hủy' : 'Lý do từ chối'}: {rec.reject_reason}</span>
                       ) : rec.status === 'returned' ? (
                         <Link to={`/books/${rec.book_id}`} className="text-xs" style={{ fontWeight: 600 }}>
                           Viết / xem đánh giá →
@@ -267,6 +270,7 @@ export default function MyBorrowsPage() {
           </table>
         </div>
       )}
+      {!loading && !error && <Pagination list={list} label="phiếu mượn của tôi" />}
 
       <Modal
         isOpen={Boolean(cancelTarget)}

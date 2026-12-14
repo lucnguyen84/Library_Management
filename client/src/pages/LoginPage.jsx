@@ -5,6 +5,7 @@ import { useAuth } from '../context/AuthContext'
 import { useToast } from '../context/ToastContext'
 import { validateEmail, validateRequired, hasErrors } from '../utils/validators'
 import FormField from '../components/ui/FormField'
+import PasswordInput from '../components/ui/PasswordInput'
 import Button from '../components/ui/Button'
 import GoogleSignInButton from '../components/auth/GoogleSignInButton'
 
@@ -13,7 +14,6 @@ export default function LoginPage() {
   const toast = useToast()
   const navigate = useNavigate()
   const location = useLocation()
-  const redirectTo = location.state?.from || '/'
 
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -22,15 +22,21 @@ export default function LoginPage() {
   const [submitting, setSubmitting] = useState(false)
 
   const navigateByRole = (signedIn) => {
-    if (redirectTo && redirectTo !== '/login' && redirectTo !== '/register') {
-      navigate(redirectTo, { replace: true })
-    } else if (signedIn.role === 'librarian') {
-      navigate('/librarian/borrows', { replace: true })
-    } else if (signedIn.role === 'admin') {
-      navigate('/admin/users', { replace: true })
-    } else {
-      navigate('/', { replace: true })
+    if (signedIn.role === 'librarian') {
+      const previous = location.state?.from
+      const allowed = previous === '/profile' || previous === '/statistics' ||
+        previous?.startsWith('/librarian/') || previous?.startsWith('/books/')
+      navigate(allowed ? previous : '/librarian/borrows', { replace: true })
+      return
     }
+    if (signedIn.role === 'admin') {
+      const previous = location.state?.from
+      const allowed = ['/profile', '/statistics', '/librarian/borrows', '/admin/users'].includes(previous) ||
+        previous?.startsWith('/books/')
+      navigate(allowed ? previous : '/admin/users', { replace: true })
+      return
+    }
+    navigate('/', { replace: true })
   }
 
   const handleSubmit = async (e) => {
@@ -72,12 +78,10 @@ export default function LoginPage() {
   return (
     <div className="auth-layout">
       <div className="card card--padded">
-        <div style={{ marginBottom: 'var(--space-5)' }}>
+        <div style={{ marginBottom: 'var(--space-5)', textAlign: 'center' }}>
           <div className="page-header__eyebrow">Tài khoản thư viện</div>
           <h1>Đăng nhập</h1>
-          <p className="text-sm text-muted" style={{ marginTop: '0.35rem' }}>
-            Sử dụng tài khoản bạn đọc, thủ thư hoặc quản trị viên để tiếp tục.
-          </p>
+          
         </div>
 
         {formError ? (
@@ -101,11 +105,10 @@ export default function LoginPage() {
           </FormField>
 
           <FormField id="login-password" label="Mật khẩu" required error={fieldErrors.password}>
-            <input
+            <PasswordInput
               id="login-password"
-              type="password"
               autoComplete="current-password"
-              className={`field__input ${fieldErrors.password ? 'field__input--error' : ''}`}
+              hasError={Boolean(fieldErrors.password)}
               placeholder="Nhập mật khẩu của bạn"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
@@ -125,7 +128,7 @@ export default function LoginPage() {
         <GoogleSignInButton onCredential={handleGoogleCredential} disabled={submitting} />
 
         <p className="text-sm text-muted" style={{ marginTop: 'var(--space-5)', textAlign: 'center' }}>
-          Chưa có tài khoản bạn đọc?{' '}
+          Chưa có tài khoản?{' '}
           <Link to="/register" style={{ fontWeight: 600 }}>
             Đăng ký ngay
           </Link>

@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react'
+import Pagination, { usePagination } from '../components/ui/Pagination'
 import { Link } from 'react-router-dom'
 import {
   Plus,
@@ -205,7 +206,7 @@ export default function InventoryPage() {
     try {
       if (editingCopy) {
         await bookService.updateCopy(editingCopy.id, {
-          status: editingCopy.status === 'borrowed' ? undefined : copyForm.status,
+          status: ['reserved', 'borrowed'].includes(editingCopy.status) ? undefined : copyForm.status,
           condition_note: copyForm.condition_note,
         })
         toast.success(`Đã cập nhật bản sao ${editingCopy.barcode}.`)
@@ -328,6 +329,8 @@ export default function InventoryPage() {
     if (copyStatusFilter && c.status !== copyStatusFilter) return false
     return true
   })
+  const tabItems = { books: filteredBooks, copies: filteredCopies, authors, categories }
+  const list = usePagination(tabItems[activeTab], [activeTab, bookSearch, copyBookFilter, copyStatusFilter])
 
   return (
     <div>
@@ -443,7 +446,7 @@ export default function InventoryPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {filteredBooks.map((book) => (
+                  {list.items.map((book) => (
                     <tr key={book.id}>
                       <td>
                         <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center' }}>
@@ -566,7 +569,7 @@ export default function InventoryPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {filteredCopies.map((copy) => {
+                  {list.items.map((copy) => {
                     const meta = COPY_STATUS_META[copy.status] || { label: copy.status, tone: 'neutral' }
                     return (
                       <tr key={copy.id}>
@@ -618,7 +621,7 @@ export default function InventoryPage() {
                 </tr>
               </thead>
               <tbody>
-                {authors.map((a) => (
+                {list.items.map((a) => (
                   <tr key={a.id}>
                     <td style={{ fontWeight: 600 }}>{a.name}</td>
                     <td className="text-muted" style={{ maxWidth: '420px' }}>
@@ -669,7 +672,7 @@ export default function InventoryPage() {
                 </tr>
               </thead>
               <tbody>
-                {categories.map((c) => (
+                {list.items.map((c) => (
                   <tr key={c.id}>
                     <td style={{ fontWeight: 600 }}>{c.name}</td>
                     <td className="text-muted" style={{ maxWidth: '420px' }}>
@@ -699,6 +702,8 @@ export default function InventoryPage() {
           </div>
         </div>
       ) : null}
+
+      {!loading && !error && <Pagination list={list} label="quản lý kho" />}
 
       {/* MODAL: BOOK CREATE / EDIT */}
       <Modal
@@ -877,8 +882,8 @@ export default function InventoryPage() {
               id="cp-status"
               label="Tình trạng bản sao"
               hint={
-                editingCopy.status === 'borrowed'
-                  ? 'Bản sao đang được cho mượn — hãy đóng phiếu ở màn hình Duyệt mượn & trả.'
+                ['reserved', 'borrowed'].includes(editingCopy.status)
+                  ? 'Bản sao đã gắn với phiếu. Xử lý tại màn hình Duyệt mượn & trả.'
                   : 'Ghi nhận sách sẵn sàng, hư hỏng hoặc đã mất.'
               }
             >
@@ -886,11 +891,11 @@ export default function InventoryPage() {
                 id="cp-status"
                 className="field__select"
                 value={copyForm.status}
-                disabled={editingCopy.status === 'borrowed'}
+                disabled={['reserved', 'borrowed'].includes(editingCopy.status)}
                 onChange={(e) => setCopyForm((p) => ({ ...p, status: e.target.value }))}
               >
-                {editingCopy.status === 'borrowed' ? (
-                  <option value="borrowed">Đang cho mượn</option>
+                {['reserved', 'borrowed'].includes(editingCopy.status) ? (
+                  <option value={editingCopy.status}>{COPY_STATUS_META[editingCopy.status].label}</option>
                 ) : null}
                 <option value="available">Sẵn sàng (available)</option>
                 <option value="damaged">Hư hỏng (damaged)</option>

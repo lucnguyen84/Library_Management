@@ -1,9 +1,10 @@
 import React, { useCallback, useEffect, useState } from 'react'
+import Pagination, { usePagination } from '../components/ui/Pagination'
 import { Link } from 'react-router-dom'
 import { MagnifyingGlass, Eye, EyeSlash } from '@phosphor-icons/react'
 import { reviewService } from '../services/reviewService'
 import { useToast } from '../context/ToastContext'
-import { REVIEW_STATUS_META, formatDate } from '../utils/formatters'
+import { REVIEW_STATUS_META, formatReviewDate } from '../utils/formatters'
 import Badge from '../components/ui/Badge'
 import Button from '../components/ui/Button'
 import Modal from '../components/ui/Modal'
@@ -74,6 +75,8 @@ export default function ReviewModerationPage() {
       setBusy(false)
     }
   }
+
+  const list = usePagination(reviews, [search, statusFilter])
 
   return (
     <div>
@@ -147,7 +150,7 @@ export default function ReviewModerationPage() {
               </tr>
             </thead>
             <tbody>
-              {reviews.map((rev) => {
+              {list.items.map((rev) => {
                 const meta = REVIEW_STATUS_META[rev.status] || { label: rev.status, tone: 'neutral' }
                 return (
                   <tr key={rev.id}>
@@ -155,7 +158,7 @@ export default function ReviewModerationPage() {
                       <Link to={`/books/${rev.book_id}`} style={{ fontWeight: 600 }}>
                         {rev.book_title}
                       </Link>
-                      <div className="text-xs text-muted">{formatDate(rev.created_at)}</div>
+                      <div className="text-xs text-muted">{formatReviewDate(rev)}</div>
                     </td>
                     <td style={{ fontWeight: 500 }}>{rev.user_name}</td>
                     <td style={{ maxWidth: '320px' }}>
@@ -203,6 +206,7 @@ export default function ReviewModerationPage() {
           </table>
         </div>
       )}
+      {!loading && !error && <Pagination list={list} label="kiểm duyệt đánh giá" />}
 
       <Modal
         isOpen={Boolean(target)}

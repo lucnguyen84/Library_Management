@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react'
+import Pagination, { usePagination } from '../components/ui/Pagination'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import {
   ArrowLeft,
@@ -20,6 +21,7 @@ import {
   BORROW_STATUS_META,
   COPY_STATUS_META,
   formatDate,
+  formatReviewDate,
   getEffectiveBorrowStatus,
 } from '../utils/formatters'
 import BookCover from '../components/ui/BookCover'
@@ -40,6 +42,10 @@ export default function BookDetailPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [borrowingBusy, setBorrowingBusy] = useState(false)
+  const [borrowOpen, setBorrowOpen] = useState(false)
+  const closeBorrow = useCallback(() => {
+    if (!borrowingBusy) setBorrowOpen(false)
+  }, [borrowingBusy])
 
   // Review form state
   const [reviewFormOpen, setReviewFormOpen] = useState(false)
@@ -47,6 +53,9 @@ export default function BookDetailPage() {
   const [comment, setComment] = useState('')
   const [reviewError, setReviewError] = useState('')
   const [reviewBusy, setReviewBusy] = useState(false)
+  const closeReviewForm = useCallback(() => {
+    if (!reviewBusy) setReviewFormOpen(false)
+  }, [reviewBusy])
   const [deleteReviewOpen, setDeleteReviewOpen] = useState(false)
 
   const loadDetail = useCallback(async () => {
@@ -66,14 +75,22 @@ export default function BookDetailPage() {
     loadDetail()
   }, [loadDetail])
 
-  const handleRequestBorrow = async () => {
+  const handleRequestBorrow = () => {
     if (!isAuthenticated) {
       navigate('/login', { state: { from: `/books/${id}` } })
       return
     }
+    setBorrowOpen(true)
+  }
+
+  const submitBorrow = async (event) => {
+    event.preventDefault()
+    if (borrowingBusy) return
+    const fields = new FormData(event.currentTarget)
     setBorrowingBusy(true)
     try {
-      await borrowService.createBorrowRequest(Number(id))
+      await borrowService.createBorrowRequest(Number(id), fields.get('pickup_date'), fields.get('reader_note'))
+      setBorrowOpen(false)
       toast.success('Đã gửi yêu cầu mượn sách. Thủ thư sẽ kiểm tra và duyệt phiếu của bạn.')
       await loadDetail()
     } catch (err) {
@@ -144,6 +161,14 @@ export default function BookDetailPage() {
     }
   }
 
+  const { item: book, copies = [], reviews = [], memberContext } = data || {}
+  const myReview = memberContext?.myReview
+  const otherReviews = myReview
+    ? reviews.filter((rev) => rev.id !== myReview.id && rev.user_id !== user?.id)
+    : reviews
+  const copyList = usePagination(copies, [id])
+  const reviewList = usePagination(otherReviews, [id, user?.id])
+
   if (loading) {
     return <TableSkeleton rows={6} />
   }
@@ -151,8 +176,6 @@ export default function BookDetailPage() {
   if (error || !data?.item) {
     return <ErrorState title="Không tìm thấy sách" message={error} onRetry={loadDetail} />
   }
-
-  const { item: book, copies = [], reviews = [], memberContext } = data
 
   // Determine member borrow eligibility message
   let borrowBlockReason = ''
@@ -163,13 +186,11 @@ export default function BookDetailPage() {
     } else if (memberContext.hasOverdue) {
       borrowBlockReason = 'Bạn đang có sách quá hạn chưa trả nên tạm thời không thể gửi yêu cầu mượn mới.'
     } else if (memberContext.activeLoansCount >= memberContext.maxActiveLoans) {
-      borrowBlockReason = `Bạn đã đạt giới hạn tối đa ${memberContext.maxActiveLoans} phiếu chờ duyệt và đang mượn cùng lúc.`
+      borrowBlockReason = `Bạn đã đạt giới hạn tối đa ${memberContext.maxActiveLoans} phiếu chờ duyệt, chờ nhận và đang mượn cùng lúc.`
     } else if (book.available_copies === 0) {
       borrowBlockReason = 'Hiện chưa có bản sao sẵn sàng trong kho để mượn.'
     }
   }
-
-  const myReview = memberContext?.myReview
 
   return (
     <div className="form-stack" style={{ gap: 'var(--space-8)' }}>
@@ -308,7 +329,7 @@ export default function BookDetailPage() {
                     </tr>
                   </thead>
                   <tbody>
-                    {copies.map((copy) => {
+                    {copyList.items.map((copy) => {
                       const meta = COPY_STATUS_META[copy.status] || { label: copy.status, tone: 'neutral' }
                       return (
                         <tr key={copy.id}>
@@ -325,6 +346,7 @@ export default function BookDetailPage() {
                   </tbody>
                 </table>
               </div>
+              <Pagination list={copyList} label="bản sao của đầu sách" />
             </div>
           ) : null}
 
@@ -393,44 +415,71 @@ export default function BookDetailPage() {
                       </Button>
                     </div>
                   </div>
-                  <div style={{ marginTop: '0.4rem' }}>
+                  <div
+                    style={{
+                      marginTop: '0.4rem',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: 'var(--space-2)',
+                      flexWrap: 'wrap',
+                    }}
+                  >
                     <StarRatingDisplay value={myReview.rating} size={15} />
+                    <span className="text-xs text-muted">{formatReviewDate(myReview)}</span>
                   </div>
                   <p style={{ marginTop: '0.5rem' }}>{myReview.comment}</p>
                 </div>
               ) : null}
 
-              {reviews.length === 0 ? (
+              {reviews.length === 0 && !myReview ? (
                 <EmptyState
                   title="Chưa có đánh giá công khai"
                   description="Hãy là người đầu tiên chia sẻ cảm nhận sau khi mượn và đọc xong cuốn sách này."
                 />
-              ) : (
+              ) : otherReviews.length > 0 ? (
                 <div>
-                  {reviews.map((rev) => (
+                  {reviewList.items.map((rev) => (
                     <article key={rev.id} className="review-item">
                       <div className="review-item__header">
                         <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                           <strong>{rev.user_name}</strong>
                           {user?.id === rev.user_id ? <Badge tone="info">Của bạn</Badge> : null}
                         </div>
-                        <span className="text-xs text-muted">{formatDate(rev.created_at)}</span>
+                        <span className="text-xs text-muted">{formatReviewDate(rev)}</span>
                       </div>
                       <StarRatingDisplay value={rev.rating} size={15} />
                       <p style={{ color: 'var(--color-text-secondary)' }}>{rev.comment}</p>
                     </article>
                   ))}
+                  <Pagination list={reviewList} label="đánh giá sách" />
                 </div>
-              )}
+              ) : null}
             </div>
           </section>
         </div>
       </section>
 
       {/* Review Create / Edit Modal */}
+      <Modal isOpen={borrowOpen} onClose={closeBorrow} title="Yêu cầu mượn sách">
+        <form className="form-stack" onSubmit={submitBorrow}>
+          <strong>{book.title}</strong>
+          <FormField id="pickup-date" label="Ngày lấy sách" required>
+            <input id="pickup-date" name="pickup_date" className="field__input" type="date"
+              min={new Date().toLocaleDateString('sv-SE')} required />
+          </FormField>
+          <FormField id="reader-note" label="Ghi chú (tùy chọn)">
+            <textarea id="reader-note" name="reader_note" className="field__textarea" rows={3}
+              maxLength={500} placeholder="Bạn có yêu cầu gì thêm cho thủ thư?" />
+          </FormField>
+          <Button type="submit" variant="primary" disabled={borrowingBusy}>
+            {borrowingBusy ? 'Đang gửi…' : 'Gửi yêu cầu'}
+          </Button>
+        </form>
+      </Modal>
       <Modal
         isOpen={reviewFormOpen}
-        onClose={() => setReviewFormOpen(false)}
+        onClose={closeReviewForm}
         title={myReview ? 'Chỉnh sửa đánh giá của bạn' : 'Viết đánh giá đầu sách'}
         footer={
           <>

@@ -1,16 +1,22 @@
 import express from 'express'
+import { answerReader } from './services/readingAssistant.js'
 import cors from 'cors'
 import { env } from './config/env.js'
 import defaultUserModel from './models/userModel.js'
 import defaultCatalogModel from './models/catalogModel.js'
 import { createAuthService } from './services/authService.js'
 import { createCatalogService } from './services/catalogService.js'
+import { createAdminUserService } from './services/adminUserService.js'
 import { createAuthController } from './controllers/authController.js'
 import { createCatalogController } from './controllers/catalogController.js'
+import { createAdminUserController } from './controllers/adminUserController.js'
 import { createAuthenticate, createOptionalAuthenticate } from './middlewares/authMiddleware.js'
 import { errorHandler, notFoundHandler } from './middlewares/errorMiddleware.js'
 import { createAuthRouter } from './routes/authRoutes.js'
 import { createLibraryReadRouter } from './routes/libraryReadRoutes.js'
+import { createMemberRouter } from './routes/memberRoutes.js'
+import { createLibrarianRouter } from './routes/librarianRoutes.js'
+import { createAdminRouter } from './routes/adminRoutes.js'
 import {
   createAuthorRouter,
   createBookRouter,
@@ -52,6 +58,8 @@ export function createApp({
   corsOrigin = env.CORS_ORIGIN,
   googleClientId = env.GOOGLE_CLIENT_ID,
   verifyGoogleToken,
+  sendEmail,
+  now,
 } = {}) {
   const app = express()
 
@@ -68,13 +76,24 @@ export function createApp({
     jwtExpiresIn,
     googleClientId,
     verifyGoogleToken,
+    sendEmail,
+    now,
   })
   const authController = createAuthController(authService)
   const authenticate = createAuthenticate({ userModel, jwtSecret })
   const optionalAuthenticate = createOptionalAuthenticate({ userModel, jwtSecret })
 
+  app.post('/api/reading-assistant', optionalAuthenticate, async (req, res, next) => {
+    try {
+      res.json(await answerReader(req.body, catalogModel, req.auth?.role ?? 'guest'))
+    } catch (error) { next(error) }
+  })
+
   const catalogService = createCatalogService({ catalogModel })
   const catalogController = createCatalogController(catalogService)
+
+  const adminUserService = createAdminUserService({ userModel })
+  const adminUserController = createAdminUserController(adminUserService)
 
   app.use('/api/auth', createAuthRouter({ authController, authenticate }))
   app.use('/api/books', createBookRouter({ catalogController, optionalAuthenticate }))
@@ -82,6 +101,9 @@ export function createApp({
   app.use('/api/authors', createAuthorRouter({ catalogController }))
 
   app.use('/api', createLibraryReadRouter(authenticate))
+  app.use('/api', createMemberRouter(authenticate))
+  app.use('/api', createLibrarianRouter(authenticate))
+  app.use('/api', createAdminRouter({ adminUserController, authenticate }))
 
   app.use(notFoundHandler)
   app.use(errorHandler)

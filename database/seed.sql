@@ -29,8 +29,8 @@ seed: BEGIN
     END IF;
 
     -- Historical demo accounts are locked. The application creates live accounts.
-    INSERT INTO users (full_name, email, password_hash, role, status)
-    VALUES ('Bạn đọc mẫu', 'reader@demo.invalid', '$2b$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy', 'member', 'locked');
+    INSERT INTO users (full_name, email, password_hash, phone, role, status)
+    VALUES ('Bạn đọc mẫu', 'reader@demo.invalid', '$2b$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy', '0912345678', 'member', 'locked');
     SET reader_id = LAST_INSERT_ID();
     INSERT INTO users (full_name, email, password_hash, role, status)
     VALUES ('Thủ thư mẫu', 'staff@demo.invalid', '$2b$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy', 'librarian', 'locked');
@@ -241,7 +241,7 @@ BEGIN
     HAVING COUNT(*) > 0;
 
     -- Optional local credentials are provided as session variables.
-    UPDATE users SET password_hash = @demo_reader_hash, status = 'active'
+    UPDATE users SET password_hash = @demo_reader_hash, status = 'active', phone = COALESCE(phone, '0912345678')
     WHERE email = 'reader@demo.invalid' AND role = 'member' AND @demo_reader_hash IS NOT NULL;
     UPDATE users SET password_hash = @demo_staff_hash, status = 'active'
     WHERE email = 'staff@demo.invalid' AND role = 'librarian' AND @demo_staff_hash IS NOT NULL;
