@@ -29,14 +29,14 @@ export default function LoginPage() {
       navigate(allowed ? previous : '/librarian/borrows', { replace: true })
       return
     }
-    const redirectTo = signedIn.role === 'member' ? '/' : location.state?.from || '/'
-    if (redirectTo && redirectTo !== '/login' && redirectTo !== '/register') {
-      navigate(redirectTo, { replace: true })
-    } else if (signedIn.role === 'admin') {
-      navigate('/admin/users', { replace: true })
-    } else {
-      navigate('/', { replace: true })
+    if (signedIn.role === 'admin') {
+      const previous = location.state?.from
+      const allowed = ['/profile', '/statistics', '/librarian/borrows', '/admin/users'].includes(previous) ||
+        previous?.startsWith('/books/')
+      navigate(allowed ? previous : '/admin/users', { replace: true })
+      return
     }
+    navigate('/', { replace: true })
   }
 
   const handleSubmit = async (e) => {

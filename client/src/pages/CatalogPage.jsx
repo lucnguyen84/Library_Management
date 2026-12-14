@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react'
+import Pagination, { usePagination } from '../components/ui/Pagination'
 import { Link, useSearchParams } from 'react-router-dom'
 import { MagnifyingGlass, FunnelSimple, CheckCircle, XCircle, Plus } from '@phosphor-icons/react'
 import { bookService } from '../services/bookService'
@@ -21,6 +22,7 @@ export default function CatalogPage() {
   const [searchInput, setSearchInput] = useState(search)
   const [categories, setCategories] = useState([])
   const [books, setBooks] = useState([])
+  const list = usePagination(books, [search, categoryId, availability, sort], 8)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
 
@@ -190,7 +192,7 @@ export default function CatalogPage() {
           }}
         >
           <p className="text-sm text-muted">
-            Hiển thị <strong>{books.length}</strong> đầu sách
+            Tìm thấy <strong>{books.length}</strong> đầu sách
             {search ? (
               <>
                 {' '}
@@ -219,7 +221,7 @@ export default function CatalogPage() {
         />
       ) : (
         <div className="books-grid">
-          {books.map((book) => {
+          {list.items.map((book) => {
             const isAvailable = book.available_copies > 0
             return (
               <article key={book.id} className="book-card">
@@ -254,6 +256,7 @@ export default function CatalogPage() {
           })}
         </div>
       )}
+      {!loading && !error && <Pagination list={list} label="danh mục sách" />}
     </div>
   )
 }
