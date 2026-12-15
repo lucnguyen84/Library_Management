@@ -28,8 +28,7 @@ export function assertRequiredEnv(config = process.env) {
   if (config.NODE_ENV !== 'production') return
   const required = ['CORS_ORIGIN', 'DB_HOST', 'DB_PORT', 'DB_NAME', 'DB_USER', 'DB_PASSWORD',
     'GOOGLE_CLIENT_ID', 'GEMINI_API_KEY', 'GEMINI_MODEL']
-  if (config.RENDER || config.BREVO_API_KEY) required.push('BREVO_API_KEY', 'MAIL_FROM')
-  else required.push('GMAIL_USER', 'GMAIL_APP_PASSWORD')
+  required.push('GMAIL_USER', 'GMAIL_CLIENT_ID', 'GMAIL_CLIENT_SECRET', 'GMAIL_REFRESH_TOKEN')
   const missing = required.filter(key => !config[key]?.trim())
   if (missing.length) throw new Error('Thiếu cấu hình production: ' + missing.join(', '))
   if (config.JWT_SECRET.trim().length < 32) throw new Error('JWT_SECRET cần ít nhất 32 ký tự.')

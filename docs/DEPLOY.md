@@ -35,12 +35,14 @@ Chọn **New → Blueprint**, kết nối kho Git và chọn nhánh chứa `rend
 | DB_SSL | Blueprint đặt `true`. |
 | DB_SSL_CA | Nếu máy chủ dùng CA riêng, thêm biến này vào Environment với nội dung PEM của CA, có thể thay xuống dòng bằng `\n`. Lưu và triển khai lại. |
 | GOOGLE_CLIENT_ID | OAuth Client ID loại Web Application, giống hệt giá trị phía Vercel. |
-| BREVO_API_KEY, MAIL_FROM | API key Brevo và địa chỉ gửi đã xác minh, chỉ nhập địa chỉ email. Tên hiển thị là Thư viện công cộng. |
+| GMAIL_USER | Địa chỉ Gmail đã cấp quyền gửi OTP. Tên hiển thị là Thư viện Công cộng. |
+| GMAIL_CLIENT_ID, GMAIL_CLIENT_SECRET | OAuth Web Client riêng cho Gmail API. Giữ nguyên GOOGLE_CLIENT_ID cho đăng nhập. |
+| GMAIL_REFRESH_TOKEN | Token của Gmail gửi thư, được cấp bằng chính client trên với quyền gmail.send và Access type Offline. |
 | GEMINI_API_KEY, GEMINI_MODEL | Key riêng cho production và tên model được phép dùng trong Google AI Studio, không kèm tiền tố `models/`. |
 
 Nếu tạo Web Service thủ công, sao chép cả các biến cố định trong Blueprint và tự đặt JWT_SECRET ngẫu nhiên riêng, tối thiểu 32 ký tự. Không đưa khóa bí mật vào Git, Vercel hoặc các biến `VITE_*`. Thu hồi mật khẩu ứng dụng Gmail đã chia sẻ trước đây.
 
-[Render Free](https://render.com/docs/free) chặn các cổng SMTP thông thường. Đăng ký và xác minh người gửi trên Brevo, bật email giao dịch và dùng [API gửi thư qua HTTPS](https://developers.brevo.com/reference/sendtransacemail). Không cần đưa mật khẩu Gmail lên Render. Với local, để trống BREVO_API_KEY để giữ Gmail SMTP như cũ.
+[Render Free](https://render.com/docs/free) chặn các cổng SMTP thông thường. Bật Gmail API và cấp quyền https://www.googleapis.com/auth/gmail.send bằng tài khoản gửi thư trong [OAuth Playground](https://developers.google.com/oauthplayground/) với Use your own OAuth credentials. Nếu ứng dụng External ở chế độ Testing, refresh token cho Gmail thường hết hạn sau 7 ngày. Kiểm tra trạng thái xuất bản và cấp lại token trước khi chạy dài hạn. Local dùng Gmail API khi có GMAIL_REFRESH_TOKEN, nếu để trống sẽ dùng SMTP. Không đưa mật khẩu ứng dụng Gmail lên Render.
 
 Chờ API chạy rồi mở `https://TEN-DICH-VU.onrender.com/api/health` và `/api/books` để kiểm tra dịch vụ và database. Dùng URL Render thực tế hiển thị trong dashboard ở bước tiếp theo.
 
