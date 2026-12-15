@@ -1,16 +1,18 @@
 import { assertRequiredEnv, env } from './config/env.js'
 import { expireReservations } from './services/librarianLoans.js'
-import { pool, testConnection } from './config/db.js'
+import { pool, connectOnStartup, mysqlLimit } from './config/db.js'
 import { createApp } from './app.js'
 
 async function startServer() {
   assertRequiredEnv()
 
   try {
-    await testConnection()
+    await connectOnStartup()
     console.log('Kết nối MySQL thành công.')
   } catch (err) {
-    console.error('Không thể kết nối MySQL. Kiểm tra cấu hình DB và TLS.', err.code)
+    const limit = mysqlLimit(err)
+    if (limit) console.error('Đã chạm hạn mức MySQL:', err.code, limit)
+    else console.error('Không thể kết nối MySQL. Kiểm tra cấu hình DB và TLS.', err.code)
     process.exit(1)
   }
 
