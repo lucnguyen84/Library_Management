@@ -1,43 +1,55 @@
 import { randomInt, randomUUID, createHash, timingSafeEqual } from 'node:crypto'
 import nodemailer from 'nodemailer'
+import { OAuth2Client } from 'google-auth-library'
 import { AppError } from '../utils/appError.js'
 
 const validity = 180_000
+const composer = nodemailer.createTransport({ streamTransport: true, buffer: true, newline: 'windows' })
+let gmail
+
+async function sendViaGmail(message) {
+  const id = process.env.GMAIL_CLIENT_ID?.trim()
+  const secret = process.env.GMAIL_CLIENT_SECRET?.trim()
+  const refresh = process.env.GMAIL_REFRESH_TOKEN?.trim()
+  if (!id || !secret || !refresh) throw new AppError('Thiếu cấu hình Gmail API.', 503)
+  if (!gmail) {
+    gmail = new OAuth2Client(id, secret)
+    gmail.setCredentials({ refresh_token: refresh })
+  }
+  try {
+    const { token } = await gmail.getAccessToken()
+    const { message: mime } = await composer.sendMail(message)
+    const response = await fetch('https://gmail.googleapis.com/gmail/v1/users/me/messages/send', {
+      method: 'POST', signal: AbortSignal.timeout(15000),
+      headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ raw: mime.toString('base64url') }),
+    })
+    await response.body?.cancel()
+    if (response.ok) return
+    if (response.status === 401) gmail = undefined
+    console.error('Gmail API HTTP', response.status)
+  } catch (error) {
+    console.error('Gmail OAuth/API', error.response?.status || 'connection failed')
+  }
+  throw new AppError('Chưa gửi được email xác thực. Vui lòng thử lại.', 503)
+}
 
 export async function sendRegistrationEmail(email, code, subject = 'Mã xác thực đăng ký thư viện') {
-  const name = 'Thư viện công cộng'
+  const name = 'Thư viện Công cộng'
   const text = `Mã xác thực của bạn là ${code}. Mã có hiệu lực trong 3 phút.`
-  if (process.env.BREVO_API_KEY || process.env.RENDER) {
-    const sender = process.env.MAIL_FROM?.trim()
-    if (!sender || !process.env.BREVO_API_KEY) throw new AppError('Chưa cấu hình email xác thực.', 503)
-    try {
-      const response = await fetch('https://api.brevo.com/v3/smtp/email', {
-        method: 'POST',
-        headers: { 'api-key': process.env.BREVO_API_KEY, 'Content-Type': 'application/json' },
-        signal: AbortSignal.timeout(15000),
-        body: JSON.stringify({ sender: { name, email: sender }, to: [{ email }], subject, textContent: text }),
-      })
-      await response.body?.cancel()
-      if (response.ok) return
-      console.error('Brevo HTTP', response.status)
-    } catch {
-      console.error('Không thể kết nối Brevo.')
-    }
-    throw new AppError('Chưa gửi được email xác thực. Vui lòng thử lại.', 503)
+  const user = process.env.GMAIL_USER?.trim()
+  if (!user) throw new AppError('Thiếu địa chỉ Gmail gửi thư.', 503)
+  const message = { from: { name, address: user }, to: email, subject, text }
+  if (process.env.RENDER || process.env.NODE_ENV === 'production' || process.env.GMAIL_REFRESH_TOKEN?.trim()) {
+    return sendViaGmail(message)
   }
-  const user = process.env.GMAIL_USER
   const pass = process.env.GMAIL_APP_PASSWORD
   if (!user || !pass) throw new AppError('Máy chủ chưa cấu hình Gmail để gửi mã xác thực.', 503)
   const mail = nodemailer.createTransport({
     service: 'gmail', auth: { user, pass }, connectionTimeout: 15000, socketTimeout: 30000,
   })
   try {
-    await mail.sendMail({
-      from: { name, address: user },
-      to: email,
-      subject,
-      text,
-    })
+    await mail.sendMail(message)
   } catch {
     throw new AppError('Chưa gửi được email xác thực. Vui lòng thử lại.', 503)
   }

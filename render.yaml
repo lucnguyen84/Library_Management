@@ -34,9 +34,13 @@ services:
         value: "true"
       - key: GOOGLE_CLIENT_ID
         sync: false
-      - key: BREVO_API_KEY
+      - key: GMAIL_USER
         sync: false
-      - key: MAIL_FROM
+      - key: GMAIL_CLIENT_ID
+        sync: false
+      - key: GMAIL_CLIENT_SECRET
+        sync: false
+      - key: GMAIL_REFRESH_TOKEN
         sync: false
       - key: GEMINI_API_KEY
         sync: false
