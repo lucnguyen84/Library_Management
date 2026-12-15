@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useState } from 'react'
+import React, { useState } from 'react'
+import useResource from '../hooks/useResource'
 import Pagination, { usePagination } from '../components/ui/Pagination'
 import { Link } from 'react-router-dom'
 import {
@@ -33,16 +34,22 @@ const EMPTY_BOOK = {
   description: '',
 }
 
+async function fetchInventory(signal) {
+  const [books, copies, authors, categories] = await Promise.all([
+    bookService.getBooks({ sort: 'newest' }, signal),
+    bookService.getCopies(undefined, signal),
+    bookService.getAuthors(signal),
+    bookService.getCategories(signal),
+  ])
+  return { books: books.items, copies: copies.items, authors: authors.items, categories: categories.items }
+}
+
 export default function InventoryPage() {
   const toast = useToast()
   const [activeTab, setActiveTab] = useState('books')
 
-  const [books, setBooks] = useState([])
-  const [copies, setCopies] = useState([])
-  const [authors, setAuthors] = useState([])
-  const [categories, setCategories] = useState([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState('')
+  const { data, loading, error, reload: loadAll } = useResource(fetchInventory, 'Không thể tải dữ liệu kho sách.')
+  const { books = [], copies = [], authors = [], categories = [] } = data || {}
 
   // Filters
   const [bookSearch, setBookSearch] = useState('')
@@ -76,31 +83,6 @@ export default function InventoryPage() {
 
   // Delete confirmation modal
   const [deleteTarget, setDeleteTarget] = useState(null) // { type: 'book'|'author'|'category', item }
-
-  const loadAll = useCallback(async () => {
-    setLoading(true)
-    setError('')
-    try {
-      const [booksRes, copiesRes, authorsRes, catsRes] = await Promise.all([
-        bookService.getBooks({ sort: 'newest' }),
-        bookService.getCopies(),
-        bookService.getAuthors(),
-        bookService.getCategories(),
-      ])
-      setBooks(booksRes.items || [])
-      setCopies(copiesRes.items || [])
-      setAuthors(authorsRes.items || [])
-      setCategories(catsRes.items || [])
-    } catch (err) {
-      setError(err.message || 'Không thể tải dữ liệu kho sách.')
-    } finally {
-      setLoading(false)
-    }
-  }, [])
-
-  useEffect(() => {
-    loadAll()
-  }, [loadAll])
 
   // --- Book CRUD ---
   const openCreateBook = () => {
@@ -338,10 +320,6 @@ export default function InventoryPage() {
         <div>
           <div className="page-header__eyebrow">Nghiệp vụ thủ thư</div>
           <h1>Quản lý kho sách</h1>
-          <p className="page-header__desc">
-            Thêm, sửa, xóa đầu sách; nhập bản sao vật lý theo mã vạch; ghi nhận sách hư hỏng/mất và quản lý danh mục
-            tác giả, thể loại.
-          </p>
         </div>
         <div className="page-header__actions">
           <Button variant="secondary" onClick={() => openCreateCopy()}>
@@ -804,7 +782,8 @@ export default function InventoryPage() {
             <FormField id="bk-cover" label="URL ảnh bìa" error={bookErrors.cover_url} hint="Để trống nếu dùng bìa mặc định">
               <input
                 id="bk-cover"
-                type="url"
+                type="text"
+                inputMode="url"
                 className={`field__input ${bookErrors.cover_url ? 'field__input--error' : ''}`}
                 value={bookForm.cover_url}
                 onChange={(e) => setBookForm((p) => ({ ...p, cover_url: e.target.value }))}

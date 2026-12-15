@@ -24,9 +24,6 @@ export default function Pagination({ list, label }) {
     .filter(n => n >= 1 && n <= pageCount).sort((a, b) => a - b)
   return (
     <nav className="pagination" aria-label={`Phân trang ${label}`}>
-      <span className="text-sm text-muted" aria-live="polite">
-        {list.start}–{list.end} trong {list.total}
-      </span>
       <div className="pagination__controls">
         <button type="button" aria-label="Trang trước" disabled={page === 1} onClick={() => goTo(page - 1)}>
           <CaretLeft aria-hidden="true" />

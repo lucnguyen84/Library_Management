@@ -1,6 +1,8 @@
-import React, { useMemo, useState } from 'react'
+import React, { Suspense, useMemo, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { TableSkeleton } from '../ui/StateViews'
 import ReadingAssistant from '../ReadingAssistant'
+import LibraryFooter from './LibraryFooter'
 import {
   BookOpen,
   Books,
@@ -27,8 +29,9 @@ export default function AppShell() {
   const toast = useToast()
   const navigate = useNavigate()
   const location = useLocation()
-  const isAuthPage = /^\/(login|register)\/*$/i.test(location.pathname)
+  const isAuthPage = /^\/(login|register|forgot-password)\/*$/i.test(location.pathname)
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
+  const [sidebarOpen, setSidebarOpen] = useState(true)
 
   const navItems = useMemo(() => {
     const items = [
@@ -113,13 +116,22 @@ export default function AppShell() {
 
       <header className="topbar">
         <div className="topbar__inner">
+          {!isAuthPage && (
+            <button type="button" className="btn btn--ghost btn--sm sidebar-toggle"
+              aria-controls="desktop-sidebar" aria-expanded={sidebarOpen}
+              aria-label={sidebarOpen ? 'Ẩn thanh bên' : 'Mở thanh bên'}
+              title={sidebarOpen ? 'Ẩn thanh bên' : 'Mở thanh bên'}
+              onClick={() => setSidebarOpen(open => !open)}>
+              <List size={22} aria-hidden="true" />
+            </button>
+          )}
           <Link to="/" className="brand" onClick={() => setMobileMenuOpen(false)}>
             <span className="brand__mark" aria-hidden="true">
               <BookOpen size={20} weight="fill" />
             </span>
             <span>
               <span className="brand__title">Thư viện Cộng đồng</span>
-              <span className="brand__subtitle">Tra cứu &amp; Lưu thông sách</span>
+              <span className="brand__subtitle">Không gian tri thức cho mọi người</span>
             </span>
           </Link>
 
@@ -220,7 +232,7 @@ export default function AppShell() {
 
       <div className="app-body">
         {!isAuthPage && (
-          <aside className="app-sidebar">
+          <aside className="app-sidebar" id="desktop-sidebar" hidden={!sidebarOpen}>
             <nav className="desktop-nav" aria-label="Điều hướng chính">
               {navItems.map((item) => (
                 <NavLink
@@ -238,18 +250,14 @@ export default function AppShell() {
         )}
 
         <main id="main-content" className="main-content">
-          <Outlet />
+          <Suspense fallback={<TableSkeleton rows={4} />}>
+            <Outlet />
+          </Suspense>
         </main>
       </div>
 
       {!isAuthPage && <ReadingAssistant key={user?.id ?? 'guest'} />}
-      <footer className="app-footer">
-        <div className="app-footer__inner">
-          <span>
-            <strong>Hệ thống Quản lý Thư viện</strong> — Tra cứu sách, mượn trả theo mã vạch và kiểm duyệt đánh giá.
-          </span>
-        </div>
-      </footer>
+      <LibraryFooter />
     </div>
   )
 }

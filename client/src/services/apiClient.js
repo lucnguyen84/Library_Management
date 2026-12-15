@@ -35,7 +35,7 @@ function buildQueryString(params) {
   return str ? `?${str}` : ''
 }
 
-export async function apiRequest(path, { method = 'GET', params, body } = {}) {
+export async function apiRequest(path, { method = 'GET', params, body, signal } = {}) {
   const token = getStoredToken()
   const query = buildQueryString(params)
   const fullPath = `${path}${query}`
@@ -52,10 +52,12 @@ export async function apiRequest(path, { method = 'GET', params, body } = {}) {
   try {
     response = await fetch(`${API_BASE_URL}${fullPath}`, {
       method,
+      signal,
       headers,
       body: body !== undefined ? JSON.stringify(body) : undefined,
     })
   } catch (err) {
+    if (signal?.aborted) throw err
     if (import.meta.env.DEV) {
       console.error('[API]', method, `${API_BASE_URL}${fullPath}`, err)
     }

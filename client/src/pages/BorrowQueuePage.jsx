@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react'
+import useResource from '../hooks/useResource'
 import Pagination, { usePagination } from '../components/ui/Pagination'
 import { Link } from 'react-router-dom'
 import {
@@ -44,10 +45,7 @@ export default function BorrowQueuePage() {
 
   const [statusFilter, setStatusFilter] = useState(canProcess ? 'pending' : '')
   const [search, setSearch] = useState('')
-  const [records, setRecords] = useState([])
   const [detail, setDetail] = useState(null)
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState('')
 
   // Approve modal state
   const [approveTarget, setApproveTarget] = useState(null)
@@ -56,6 +54,7 @@ export default function BorrowQueuePage() {
   const [selectedCopyId, setSelectedCopyId] = useState('')
   const [pickupTarget, setPickupTarget] = useState(null)
   const [pickupAddress, setPickupAddress] = useState('')
+  const [pickupPhone, setPickupPhone] = useState('')
   const [actionError, setActionError] = useState('')
   const [busy, setBusy] = useState(false)
 
@@ -68,23 +67,10 @@ export default function BorrowQueuePage() {
   const [returnCopyStatus, setReturnCopyStatus] = useState('available')
   const [returnNote, setReturnNote] = useState('')
 
-  const loadBorrows = useCallback(async () => {
-    setLoading(true)
-    setError('')
-    try {
-      const res = await borrowService.getAllBorrows({ status: statusFilter, search })
-      setRecords(res.items || [])
-    } catch (err) {
-      setError(err.message || 'Không thể tải danh sách phiếu mượn.')
-    } finally {
-      setLoading(false)
-    }
-  }, [statusFilter, search, user?.id, user?.role])
-
-  useEffect(() => {
-    const t = setTimeout(() => loadBorrows(), 160)
-    return () => clearTimeout(t)
-  }, [loadBorrows])
+  const fetchData = useCallback(signal =>
+    borrowService.getAllBorrows({ status: statusFilter, search }, signal), [statusFilter, search, user?.id, user?.role])
+  const { data, loading, error, reload: loadBorrows } = useResource(fetchData, 'Không thể tải danh sách phiếu mượn.', 160)
+  const records = data?.items || []
 
   const openApproveModal = (rec) => {
     setApproveTarget(rec)
@@ -135,6 +121,7 @@ export default function BorrowQueuePage() {
 
   const openPickupModal = (rec) => {
     setPickupTarget(rec)
+    setPickupPhone(rec.reader_phone?.trim() || '')
     setPickupAddress('')
     setActionError('')
   }
@@ -143,6 +130,10 @@ export default function BorrowQueuePage() {
     e.preventDefault()
     if (busy) return
     const trimmedAddress = pickupAddress.trim()
+    if (!pickupPhone.trim()) {
+      setActionError('Vui lòng nhập số điện thoại của bạn đọc.')
+      return
+    }
     if (!trimmedAddress) {
       setActionError('Vui lòng nhập địa chỉ do bạn đọc cung cấp.')
       return
@@ -151,7 +142,7 @@ export default function BorrowQueuePage() {
     setActionError('')
     try {
       await borrowService.confirmPickup(pickupTarget.id, {
-        ...(pickupTarget?.reader_phone ? { phone: pickupTarget.reader_phone } : {}),
+        phone: pickupPhone.trim(),
         address: trimmedAddress,
       })
       setPickupTarget(null)
@@ -227,11 +218,6 @@ export default function BorrowQueuePage() {
             {canProcess ? 'Nghiệp vụ tại quầy' : 'Giám sát quản trị'}
           </div>
           <h1>{canProcess ? 'Duyệt mượn và nhận trả sách' : 'Lịch sử mượn trả toàn thư viện'}</h1>
-          <p className="page-header__desc">
-            {canProcess
-              ? 'Duyệt giữ bản sao hoặc từ chối kèm lý do. Khi bạn đọc đến quầy, xác nhận giao sách trong mục Chờ nhận. Hạn trả là 14 ngày kể từ ngày giao.'
-              : 'Quản trị viên xem lịch sử giao dịch mượn trả. Thao tác duyệt và nhận trả do Thủ thư thực hiện.'}
-          </p>
         </div>
       </section>
 
@@ -462,10 +448,9 @@ export default function BorrowQueuePage() {
               <div className="meta-item__value">{pickupTarget?.user_name}</div>
             </div>
             <div>
-              <div className="meta-item__label">Đầu sách · Mã vạch</div>
-              <div className="meta-item__value">
-                {pickupTarget?.book_title} · <span className="mono">{pickupTarget?.copy_barcode}</span>
-              </div>
+              <div className="meta-item__label">Đầu sách</div>
+              <div className="meta-item__value">{pickupTarget?.book_title}</div>
+              <div className="text-xs text-muted">Mã vạch <span className="mono">{pickupTarget?.copy_barcode}</span></div>
             </div>
           </div>
 
@@ -476,10 +461,10 @@ export default function BorrowQueuePage() {
             </div>
           ) : null}
 
+          <div className="pickup-contact-fields">
           <FormField
             id="pickup-email"
-            label="Gmail"
-            hint="Tự động lấy từ tài khoản bạn đọc tạo phiếu mượn."
+            label="Email bạn đọc"
           >
             <input
               id="pickup-email"
@@ -493,16 +478,21 @@ export default function BorrowQueuePage() {
           <FormField
             id="pickup-phone"
             label="Số điện thoại"
-            hint="Tự động lấy từ thông tin tài khoản bạn đọc tạo phiếu mượn."
+            required
           >
             <input
               id="pickup-phone"
               className="field__input"
               type="tel"
-              value={pickupTarget?.reader_phone || 'Chưa cập nhật'}
-              readOnly
+              value={pickupPhone}
+              onChange={e => setPickupPhone(e.target.value)}
+              readOnly={Boolean(pickupTarget?.reader_phone?.trim())}
+              placeholder="Nhập số điện thoại"
+              maxLength={20}
+              required
             />
           </FormField>
+          </div>
 
           <FormField
             id="pickup-address"

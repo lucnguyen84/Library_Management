@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useState } from 'react'
+import React, { useCallback, useState } from 'react'
+import useResource from '../hooks/useResource'
 import Pagination, { usePagination } from '../components/ui/Pagination'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import {
@@ -38,9 +39,6 @@ export default function BookDetailPage() {
   const toast = useToast()
   const navigate = useNavigate()
 
-  const [data, setData] = useState(null)
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState('')
   const [borrowingBusy, setBorrowingBusy] = useState(false)
   const [borrowOpen, setBorrowOpen] = useState(false)
   const closeBorrow = useCallback(() => {
@@ -58,22 +56,9 @@ export default function BookDetailPage() {
   }, [reviewBusy])
   const [deleteReviewOpen, setDeleteReviewOpen] = useState(false)
 
-  const loadDetail = useCallback(async () => {
-    setLoading(true)
-    setError('')
-    try {
-      const res = await bookService.getBookDetail(id)
-      setData(res)
-    } catch (err) {
-      setError(err.message || 'Không thể tải thông tin đầu sách.')
-    } finally {
-      setLoading(false)
-    }
-  }, [id, user?.id, user?.role])
-
-  useEffect(() => {
-    loadDetail()
-  }, [loadDetail])
+  const fetchData = useCallback(signal =>
+    bookService.getBookDetail(id, signal), [id, user?.id, user?.role])
+  const { data, loading, error, reload: loadDetail } = useResource(fetchData, 'Không thể tải thông tin đầu sách.')
 
   const handleRequestBorrow = () => {
     if (!isAuthenticated) {
@@ -240,7 +225,7 @@ export default function BookDetailPage() {
                   </div>
                 ) : (
                   <p className="text-xs text-muted">
-                    Hạn mức hiện tại: <strong>{memberContext?.activeLoansCount ?? 0}/3</strong> phiếu chờ &amp; đang
+                    Hạn mức hiện tại: <strong>{memberContext?.activeLoansCount ?? 0}/{memberContext?.maxActiveLoans ?? 5}</strong> phiếu chờ &amp; đang
                     mượn.
                   </p>
                 )}
@@ -258,8 +243,8 @@ export default function BookDetailPage() {
           </div>
         </div>
 
-        <div className="form-stack" style={{ gap: 'var(--space-5)' }}>
-          <div>
+        <div className="form-stack book-detail-content">
+          <header className="book-detail-heading">
             <span className="page-header__eyebrow">{book.category_name}</span>
             <h1>{book.title}</h1>
             <p style={{ marginTop: '0.4rem', fontSize: '1.05rem', color: 'var(--color-text-secondary)' }}>
@@ -271,7 +256,7 @@ export default function BookDetailPage() {
                 (Điểm trung bình chỉ tính trên các đánh giá đang hiển thị)
               </span>
             </div>
-          </div>
+          </header>
 
           <div className="meta-list">
             <div>

@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useState } from 'react'
+import React, { useCallback, useState } from 'react'
+import useResource from '../hooks/useResource'
 import Pagination, { usePagination } from '../components/ui/Pagination'
 import { Link } from 'react-router-dom'
 import {
@@ -36,31 +37,15 @@ const STATUS_TABS = [
 export default function MyBorrowsPage() {
   const toast = useToast()
   const [statusFilter, setStatusFilter] = useState('')
-  const [records, setRecords] = useState([])
-  const [summary, setSummary] = useState({ activeCount: 0, maxActive: 3, overdueCount: 0 })
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState('')
 
   const [cancelTarget, setCancelTarget] = useState(null)
   const [cancelling, setCancelling] = useState(false)
 
-  const loadBorrows = useCallback(async () => {
-    setLoading(true)
-    setError('')
-    try {
-      const res = await borrowService.getMyBorrows({ status: statusFilter })
-      setRecords(res.items || [])
-      if (res.summary) setSummary(res.summary)
-    } catch (err) {
-      setError(err.message || 'Không thể tải danh sách phiếu mượn.')
-    } finally {
-      setLoading(false)
-    }
-  }, [statusFilter])
-
-  useEffect(() => {
-    loadBorrows()
-  }, [loadBorrows])
+  const fetchData = useCallback(signal =>
+    borrowService.getMyBorrows({ status: statusFilter }, signal), [statusFilter])
+  const { data, loading, error, reload: loadBorrows } = useResource(fetchData, 'Không thể tải danh sách phiếu mượn.')
+  const records = data?.items || []
+  const summary = data?.summary || { activeCount: 0, maxActive: 5, overdueCount: 0 }
 
   const handleConfirmCancel = async () => {
     if (!cancelTarget) return

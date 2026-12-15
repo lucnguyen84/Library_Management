@@ -17,6 +17,7 @@ export function validateRequired(value, label) {
 export function validatePassword(password, label = 'mật khẩu') {
   if (!password) return `Vui lòng nhập ${label}.`
   if (password.length < 6) return `${label.charAt(0).toUpperCase() + label.slice(1)} cần ít nhất 6 ký tự.`
+  if (new TextEncoder().encode(password).length > 72) return 'Mật khẩu không được vượt quá 72 byte.'
   return ''
 }
 
@@ -38,6 +39,7 @@ export function validateYear(year) {
 
 export function validateUrl(url) {
   if (!url || !url.trim()) return ''
+  if (/^\/covers\/[a-z0-9-]+\.(jpg|png|webp)$/.test(url.trim())) return ''
   try {
     const parsed = new URL(url.trim())
     if (!['http:', 'https:'].includes(parsed.protocol)) {

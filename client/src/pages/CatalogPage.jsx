@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react'
+import useResource from '../hooks/useResource'
 import Pagination, { usePagination } from '../components/ui/Pagination'
 import { Link, useSearchParams } from 'react-router-dom'
 import { MagnifyingGlass, FunnelSimple, CheckCircle, XCircle, Plus } from '@phosphor-icons/react'
@@ -20,23 +21,15 @@ export default function CatalogPage() {
   const sort = searchParams.get('sort') || 'newest'
 
   const [searchInput, setSearchInput] = useState(search)
-  const [categories, setCategories] = useState([])
-  const [books, setBooks] = useState([])
-  const list = usePagination(books, [search, categoryId, availability, sort], 8)
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState('')
+  const { data: categoryData } = useResource(bookService.getCategories, 'Không thể tải thể loại.')
+  const categories = categoryData?.items || []
 
-  useEffect(() => {
-    bookService
-      .getCategories()
-      .then((res) => setCategories(res.items || []))
-      .catch(() => {})
-  }, [])
+  useEffect(() => { setSearchInput(search) }, [search])
 
   // Debounce search query into URL params
   useEffect(() => {
     const timer = setTimeout(() => {
-      if (searchInput !== search) {
+      if (searchInput.trim() !== search) {
         const next = new URLSearchParams(searchParams)
         if (searchInput.trim()) next.set('q', searchInput.trim())
         else next.delete('q')
@@ -46,27 +39,11 @@ export default function CatalogPage() {
     return () => clearTimeout(timer)
   }, [searchInput, search, searchParams, setSearchParams])
 
-  const loadBooks = useCallback(async () => {
-    setLoading(true)
-    setError('')
-    try {
-      const res = await bookService.getBooks({
-        search,
-        category_id: categoryId,
-        availability,
-        sort,
-      })
-      setBooks(res.items || [])
-    } catch (err) {
-      setError(err.message || 'Không thể tải danh mục sách.')
-    } finally {
-      setLoading(false)
-    }
-  }, [search, categoryId, availability, sort])
-
-  useEffect(() => {
-    loadBooks()
-  }, [loadBooks])
+  const fetchData = useCallback(signal =>
+    bookService.getBooks({ search, category_id: categoryId, availability, sort }, signal), [search, categoryId, availability, sort])
+  const { data, loading, error, reload: loadBooks } = useResource(fetchData, 'Không thể tải danh mục sách.')
+  const books = data?.items || []
+  const list = usePagination(books, [search, categoryId, availability, sort], 8)
 
   const updateFilter = (key, value) => {
     const next = new URLSearchParams(searchParams)

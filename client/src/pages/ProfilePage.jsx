@@ -1,19 +1,18 @@
 import React, { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
-import { FloppyDisk, Key, SignOut } from '@phosphor-icons/react'
+import { FloppyDisk, Key } from '@phosphor-icons/react'
 import { useAuth } from '../context/AuthContext'
 import { useToast } from '../context/ToastContext'
 import { authService } from '../services/authService'
 import { ROLE_META, USER_STATUS_META, formatDate } from '../utils/formatters'
 import { validatePassword, validatePhone, validateRequired, hasErrors } from '../utils/validators'
 import FormField from '../components/ui/FormField'
+import { GuidedPasswordInput } from '../components/ui/PasswordInput'
 import Button from '../components/ui/Button'
 import Badge from '../components/ui/Badge'
 
 export default function ProfilePage() {
-  const { user, updateUser, logout } = useAuth()
+  const { user, updateUser } = useAuth()
   const toast = useToast()
-  const navigate = useNavigate()
 
   const [fullName, setFullName] = useState(user?.full_name || '')
   const [phone, setPhone] = useState(user?.phone || '')
@@ -58,6 +57,14 @@ export default function ProfilePage() {
     }
   }
 
+  const updatePasswordField = (field, value) => {
+    setPwForm(prev => ({ ...prev, [field]: value }))
+    setPwErrors(prev => ({
+      ...prev, [field]: '',
+      ...(field === 'new_password' && { confirm_password: '' }),
+    }))
+  }
+
   const handleChangePassword = async (e) => {
     e.preventDefault()
     const errs = {
@@ -84,12 +91,6 @@ export default function ProfilePage() {
     }
   }
 
-  const handleLogout = async () => {
-    await logout()
-    toast.info('Bạn đã đăng xuất.')
-    navigate('/')
-  }
-
   const roleMeta = ROLE_META[user?.role] || { label: user?.role, tone: 'neutral' }
   const statusMeta = USER_STATUS_META[user?.status] || { label: user?.status, tone: 'neutral' }
 
@@ -99,19 +100,14 @@ export default function ProfilePage() {
         <div>
           <div className="page-header__eyebrow">Tài khoản cá nhân</div>
           <h1>Hồ sơ của tôi</h1>
-
         </div>
-        <Button variant="danger-outline" onClick={handleLogout}>
-          <SignOut size={16} aria-hidden="true" />
-          Đăng xuất
-        </Button>
       </section>
 
       <div className="two-col-grid">
         <div className="card card--padded">
           <h2 style={{ marginBottom: 'var(--space-4)' }}>Thông tin hồ sơ</h2>
 
-          <div className="meta-list" style={{ marginBottom: 'var(--space-5)' }}>
+          <div className="meta-list profile-meta-list" style={{ marginBottom: 'var(--space-5)' }}>
             <div>
               <div className="meta-item__label">Email đăng nhập</div>
               <div className="meta-item__value">{user?.email}</div>
@@ -166,10 +162,7 @@ export default function ProfilePage() {
         </div>
 
         <div className="card card--padded">
-          <h2 style={{ marginBottom: 'var(--space-2)' }}>Đổi mật khẩu</h2>
-          <p className="text-sm text-muted" style={{ marginBottom: 'var(--space-4)' }}>
-            Sử dụng mật khẩu mạnh từ 6 ký tự trở lên để bảo vệ tài khoản thư viện.
-          </p>
+          <h2 style={{ marginBottom: 'var(--space-4)' }}>Đổi mật khẩu</h2>
 
           <form className="form-stack" onSubmit={handleChangePassword} noValidate>
             <FormField
@@ -178,24 +171,22 @@ export default function ProfilePage() {
               required
               error={pwErrors.current_password}
             >
-              <input
+              <GuidedPasswordInput
                 id="pw-current"
-                type="password"
                 autoComplete="current-password"
-                className={`field__input ${pwErrors.current_password ? 'field__input--error' : ''}`}
+                hasError={Boolean(pwErrors.current_password)}
                 value={pwForm.current_password}
-                onChange={(e) => setPwForm((p) => ({ ...p, current_password: e.target.value }))}
+                onChange={(e) => updatePasswordField('current_password', e.target.value)}
               />
             </FormField>
 
             <FormField id="pw-new" label="Mật khẩu mới" required error={pwErrors.new_password}>
-              <input
+              <GuidedPasswordInput
                 id="pw-new"
-                type="password"
                 autoComplete="new-password"
-                className={`field__input ${pwErrors.new_password ? 'field__input--error' : ''}`}
+                hasError={Boolean(pwErrors.new_password)}
                 value={pwForm.new_password}
-                onChange={(e) => setPwForm((p) => ({ ...p, new_password: e.target.value }))}
+                onChange={(e) => updatePasswordField('new_password', e.target.value)}
               />
             </FormField>
 
@@ -205,13 +196,13 @@ export default function ProfilePage() {
               required
               error={pwErrors.confirm_password}
             >
-              <input
+              <GuidedPasswordInput
                 id="pw-confirm"
-                type="password"
+                confirmWith={pwForm.new_password}
                 autoComplete="new-password"
-                className={`field__input ${pwErrors.confirm_password ? 'field__input--error' : ''}`}
+                hasError={Boolean(pwErrors.confirm_password)}
                 value={pwForm.confirm_password}
-                onChange={(e) => setPwForm((p) => ({ ...p, confirm_password: e.target.value }))}
+                onChange={(e) => updatePasswordField('confirm_password', e.target.value)}
               />
             </FormField>
 

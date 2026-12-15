@@ -1,4 +1,4 @@
-import React from 'react'
+import React, { lazy } from 'react'
 import { BrowserRouter, Route, Routes } from 'react-router-dom'
 import { AuthProvider } from './context/AuthContext'
 import { ToastProvider } from './context/ToastContext'
@@ -6,18 +6,20 @@ import AppShell from './components/layout/AppShell'
 import ProtectedRoute from './components/layout/ProtectedRoute'
 
 import CatalogPage from './pages/CatalogPage'
-import BookDetailPage from './pages/BookDetailPage'
-import LoginPage from './pages/LoginPage'
-import RegisterPage from './pages/RegisterPage'
-import ProfilePage from './pages/ProfilePage'
-import MyBorrowsPage from './pages/MyBorrowsPage'
-import InventoryPage from './pages/InventoryPage'
-import BorrowQueuePage from './pages/BorrowQueuePage'
-import ReviewModerationPage from './pages/ReviewModerationPage'
-import MembersDirectoryPage from './pages/MembersDirectoryPage'
-import UserManagementPage from './pages/UserManagementPage'
-import StatisticsPage from './pages/StatisticsPage'
 import { NotFoundPage } from './pages/StatusPages'
+
+const BookDetailPage = lazy(() => import('./pages/BookDetailPage'))
+const LoginPage = lazy(() => import('./pages/LoginPage'))
+const ForgotPasswordPage = lazy(() => import('./pages/ForgotPasswordPage'))
+const RegisterPage = lazy(() => import('./pages/RegisterPage'))
+const ProfilePage = lazy(() => import('./pages/ProfilePage'))
+const MyBorrowsPage = lazy(() => import('./pages/MyBorrowsPage'))
+const InventoryPage = lazy(() => import('./pages/InventoryPage'))
+const BorrowQueuePage = lazy(() => import('./pages/BorrowQueuePage'))
+const ReviewModerationPage = lazy(() => import('./pages/ReviewModerationPage'))
+const MembersDirectoryPage = lazy(() => import('./pages/MembersDirectoryPage'))
+const UserManagementPage = lazy(() => import('./pages/UserManagementPage'))
+const StatisticsPage = lazy(() => import('./pages/StatisticsPage'))
 
 export default function App() {
   return (
@@ -30,6 +32,7 @@ export default function App() {
               <Route path="/" element={<CatalogPage />} />
               <Route path="/books/:id" element={<BookDetailPage />} />
               <Route path="/login" element={<LoginPage />} />
+              <Route path="/forgot-password" element={<ForgotPasswordPage />} />
               <Route path="/register" element={<RegisterPage />} />
 
               {/* Authenticated profile */}

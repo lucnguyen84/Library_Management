@@ -27,7 +27,8 @@ function copyCondition(value) {
 
 function bookFields(body) {
   const cover = text(body.cover_url, 'URL ảnh bìa', 255)
-  if (cover && (!URL.canParse(cover) || !['http:', 'https:'].includes(new URL(cover).protocol))) {
+  const localCover = /^\/covers\/[a-z0-9-]+\.(jpg|png|webp)$/.test(cover)
+  if (cover && !localCover && (!URL.canParse(cover) || !['http:', 'https:'].includes(new URL(cover).protocol))) {
     throw new AppError('URL ảnh bìa không hợp lệ.', 400)
   }
   const year = body.publish_year

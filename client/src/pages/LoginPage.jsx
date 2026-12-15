@@ -77,8 +77,8 @@ export default function LoginPage() {
 
   return (
     <div className="auth-layout">
-      <div className="card card--padded">
-        <div style={{ marginBottom: 'var(--space-5)', textAlign: 'center' }}>
+      <div className="card card--padded account-form-card">
+        <div className="account-form-heading">
           <div className="page-header__eyebrow">Tài khoản thư viện</div>
           <h1>Đăng nhập</h1>
           
@@ -104,7 +104,11 @@ export default function LoginPage() {
             />
           </FormField>
 
-          <FormField id="login-password" label="Mật khẩu" required error={fieldErrors.password}>
+          <div className="field">
+            <div className="account-field-heading">
+              <label className="field__label" htmlFor="login-password">Mật khẩu <span className="field__required">*</span></label>
+              <Link to="/forgot-password" reloadDocument>Quên mật khẩu?</Link>
+            </div>
             <PasswordInput
               id="login-password"
               autoComplete="current-password"
@@ -113,7 +117,8 @@ export default function LoginPage() {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
             />
-          </FormField>
+            {fieldErrors.password && <span className="field__error" role="alert">{fieldErrors.password}</span>}
+          </div>
 
           <Button type="submit" variant="primary" size="lg" fullWidth disabled={submitting}>
             <SignIn size={18} aria-hidden="true" />

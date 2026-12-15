@@ -24,7 +24,38 @@ export function createAuthService({
   verifyGoogleToken = createGoogleTokenVerifier(googleClientId),
 } = {}) {
   const otp = createRegistrationOtp(sendEmail, now)
+  const resetOtp = createRegistrationOtp((email, code) => sendEmail(email, code, 'Mã đặt lại mật khẩu thư viện'), now)
+  const tickets = new Map()
   return {
+    async requestReset(payload) {
+      const email = typeof payload?.email === 'string' ? payload.email.trim().toLowerCase() : ''
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new AppError('Vui lòng nhập email hợp lệ.', 400)
+      const user = await userModel.findByEmail(email)
+      if (!user) throw new AppError('Email này chưa có tài khoản thư viện.', 404)
+      return resetOtp.issue({ email: user.email, id: user.id, previousHash: user.password_hash })
+    },
+
+    verifyReset(payload) {
+      const member = resetOtp.consume(payload || {})
+      const token = crypto.randomUUID()
+      const lifetime = 5 * 60_000
+      tickets.set(token, { member, expires: (now || Date.now)() + lifetime })
+      setTimeout(() => tickets.delete(token), lifetime).unref()
+      return { token }
+    },
+
+    async completeReset(payload) {
+      const { token, password } = payload || {}
+      const ticket = tickets.get(token)
+      if (!ticket || ticket.expires <= (now || Date.now)()) throw new AppError('Phiên đặt lại đã hết hạn. Hãy yêu cầu mã mới.', 410)
+      if (typeof password !== 'string' || password.length < 6 || Buffer.byteLength(password) > 72)
+        throw new AppError('Mật khẩu cần ít nhất 6 ký tự và tối đa 72 byte.', 400)
+      const hash = await bcrypt.hash(password, BCRYPT_SALT_ROUNDS)
+      if (!await userModel.changePassword(ticket.member.id, ticket.member.previousHash, hash))
+        throw new AppError('Mật khẩu đã thay đổi. Hãy yêu cầu mã mới.', 409)
+      tickets.delete(token)
+      return { ok: true }
+    },
     async register(payload) {
       const { value, errors } = validateRegisterInput(payload)
       if (errors) {
