@@ -85,6 +85,7 @@ export async function answerReader(input, catalog, role = 'guest') {
   const guideQuery = normalize(message.replace(/muốn/gi, ' '))
   const guide = guideFor(followUp && lastQuestion ? guideQuery + ' ' + normalize(lastQuestion) : guideQuery)
   let candidates = []
+  let matches = []
   if (input.bookId != null) {
     candidates = books
   } else if (pageBook && /^(tom tat |gioi thieu )?(cuon|quyen|sach) nay$/.test(query)) {
@@ -97,6 +98,19 @@ export async function answerReader(input, catalog, role = 'guest') {
     const options = [...new Set([...named, pageBook, ...previous, ...ranked, ...books].filter(Boolean))]
     const others = /cuon khac|quyen khac|sach khac|goi y khac/.test(query)
     candidates = options.filter(b => !others || !previous.includes(b)).slice(0, 7)
+    matches = candidates.filter(b => named.includes(b) || ranked.includes(b) || (followUp && previous.includes(b)))
+  }
+  function libraryAnswer() {
+    const selected = candidates.length === 1 && (input.bookId || pageBook === candidates[0])
+      ? candidates : matches.slice(0, 3)
+    if (guide && !/goi y|tom tat|tim sach|gioi thieu|de xuat/.test(query)) {
+      return { reply: 'Theo hướng dẫn của thư viện:\n' + guide, books: [], links: [] }
+    }
+    if (selected.length) {
+      return { reply: 'Gemini đang bận. Bookie tìm được các thông tin sau trong danh mục thư viện:',
+        books: selected.map(card), links: [] }
+    }
+    throw new AppError('Gemini đang tạm gián đoạn. Bạn thử lại sau ít phút nhé.', 503)
   }
   const context = {
     question: message.trim(), previousIds, history, page, currentBookId: pageBook?.id, screens,
@@ -104,11 +118,9 @@ export async function answerReader(input, catalog, role = 'guest') {
       category: b.category_name, available: b.available_copies, description: b.description?.slice(0, candidates.length === 1 ? 1400 : 220) })),
   }
   const model = process.env.GEMINI_MODEL?.trim() || 'gemini-3.5-flash-lite'
-  const endpoint = 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent'
-  let response
-  try {
-    response = await fetch(endpoint, {
-      method: 'POST', signal: AbortSignal.timeout(30000),
+  const endpoint = name => 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(name) + ':generateContent'
+  const request = {
+      method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: [
@@ -127,14 +139,31 @@ export async function answerReader(input, catalog, role = 'guest') {
           required: ['reply', 'ids', 'paths'],
         } },
       }),
-    })
-  } catch {
-    throw new AppError('Bookie chưa kết nối được với Gemini. Vui lòng thử lại.', 503)
   }
-  if (response.status === 429) throw new AppError('Gemini đang giới hạn lượt hỏi. Bạn thử lại sau nhé.', 429)
-  if (!response.ok) throw new AppError('Gemini chưa xử lý được câu hỏi. Vui lòng kiểm tra cấu hình máy chủ.', 502)
+  const alternate = {
+    'gemini-3.5-flash-lite': 'gemini-3.1-flash-lite',
+    'gemini-3.1-flash-lite': 'gemini-3.5-flash-lite',
+  }[model]
+  let data
+  for (const name of [model, alternate].filter(Boolean)) {
+    try {
+      const response = await fetch(endpoint(name), { ...request, signal: AbortSignal.timeout(14000) })
+      if (response.ok) {
+        data = await response.json()
+        break
+      }
+      console.warn('Bookie Gemini', name, response.status)
+      await response.body?.cancel().catch(() => {})
+      if (response.status >= 500) continue
+      if (response.status === 429) throw new AppError('Gemini đang giới hạn lượt hỏi. Bạn thử lại sau nhé.', 429)
+      throw new AppError('Gemini chưa xử lý được câu hỏi. Vui lòng kiểm tra cấu hình máy chủ.', 502)
+    } catch (err) {
+      if (err instanceof AppError) throw err
+      console.warn('Bookie Gemini', name, err.name)
+    }
+  }
+  if (!data) return libraryAnswer()
   try {
-    const data = await response.json()
     const parts = data.candidates?.[0]?.content?.parts || []
     const answer = JSON.parse(parts.filter(p => !p.thought).map(p => p.text || '').join(''))
     if (typeof answer.reply !== 'string' || !answer.reply.trim() || !Array.isArray(answer.ids)) throw new Error()
