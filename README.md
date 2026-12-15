@@ -30,5 +30,5 @@ Mở [giao diện](http://localhost:5173) và kiểm tra [API health](http://loc
 | Kiến trúc, bước xây dựng và API | [Hướng dẫn triển khai](IMPLEMENTATION_GUIDE.md) |
 | Quan hệ dữ liệu | [ERD](docs/ERD.md) · [Schema SQL](database/schema.sql) |
 | Cài đặt và cấu hình | [Setup](docs/SETUP.md) · [Backend env](server/.env.example) · [Frontend env](client/.env.example) |
-| Trình bày | [Slide](docs/SLIDES.html) · [Kịch bản demo](docs/DEMO.md) |
+| Trình bày | [PowerPoint](docs/SLIDES.pptx) · [Kịch bản demo](docs/DEMO.md) |
 | Đề bài | [Yêu cầu dự án](MOCK_PROJECT_REQUIREMENTS.md) |
