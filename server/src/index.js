@@ -8,12 +8,9 @@ async function startServer() {
 
   try {
     await testConnection()
-    console.log(`Kết nối MySQL (${env.DB_NAME}@${env.DB_HOST}:${env.DB_PORT}) thành công.`)
+    console.log('Kết nối MySQL thành công.')
   } catch (err) {
-    console.error(
-      `Không thể kết nối MySQL (${env.DB_NAME}@${env.DB_HOST}:${env.DB_PORT}). Hãy kiểm tra dịch vụ MySQL và file server/.env.`,
-      err.message
-    )
+    console.error('Không thể kết nối MySQL. Kiểm tra cấu hình DB và TLS.', err.code)
     process.exit(1)
   }
 
@@ -26,10 +23,17 @@ async function startServer() {
       setTimeout(sweep, 15000).unref()
     }
   }
-  void sweep()
+  await sweep()
   const app = createApp()
-  app.listen(env.PORT, () => {
-    console.log(`Library Management API đang chạy tại http://localhost:${env.PORT}`)
+  const host = env.NODE_ENV === 'production' ? '0.0.0.0' : undefined
+  const server = app.listen(env.PORT, host, () => {
+    console.log(`Library Management API đang chạy tại cổng ${env.PORT}`)
+  })
+  process.once('SIGTERM', () => {
+    server.close(async () => {
+      await pool.end()
+      process.exit(0)
+    })
   })
 }
 

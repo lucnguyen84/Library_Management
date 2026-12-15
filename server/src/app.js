@@ -1,4 +1,6 @@
 import express from 'express'
+import helmet from 'helmet'
+import { rateLimit } from 'express-rate-limit'
 import { answerReader } from './services/readingAssistant.js'
 import cors from 'cors'
 import { env } from './config/env.js'
@@ -63,7 +65,20 @@ export function createApp({
 } = {}) {
   const app = express()
 
+  app.disable('x-powered-by')
+  if (process.env.RENDER === 'true') app.set('trust proxy', 1)
+  app.use(helmet({ strictTransportSecurity: env.NODE_ENV === 'production' }))
   app.use(cors({ origin: resolveCorsOrigins(corsOrigin) }))
+  if (env.NODE_ENV === 'production') {
+    const limit = (max, minutes) => rateLimit({
+      windowMs: minutes * 60000, limit: max, standardHeaders: 'draft-7', legacyHeaders: false,
+      message: { message: 'Bạn gửi quá nhiều yêu cầu. Vui lòng thử lại sau.' },
+    })
+    app.post(['/api/auth/register', '/api/auth/password-reset/request'], limit(6, 15))
+    app.post(['/api/auth/login', '/api/auth/google', '/api/auth/register/verify',
+      '/api/auth/password-reset/verify', '/api/auth/password-reset/complete'], limit(30, 15))
+    app.post('/api/reading-assistant', limit(10, 1))
+  }
   app.use(express.json({ limit: '100kb' }))
 
   app.get('/api/health', (_req, res) => {

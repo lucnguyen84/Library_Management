@@ -5,6 +5,26 @@ import { AppError } from '../utils/appError.js'
 const validity = 180_000
 
 export async function sendRegistrationEmail(email, code, subject = 'Mã xác thực đăng ký thư viện') {
+  const name = 'Thư viện công cộng'
+  const text = `Mã xác thực của bạn là ${code}. Mã có hiệu lực trong 3 phút.`
+  if (process.env.BREVO_API_KEY || process.env.RENDER) {
+    const sender = process.env.MAIL_FROM?.trim()
+    if (!sender || !process.env.BREVO_API_KEY) throw new AppError('Chưa cấu hình email xác thực.', 503)
+    try {
+      const response = await fetch('https://api.brevo.com/v3/smtp/email', {
+        method: 'POST',
+        headers: { 'api-key': process.env.BREVO_API_KEY, 'Content-Type': 'application/json' },
+        signal: AbortSignal.timeout(15000),
+        body: JSON.stringify({ sender: { name, email: sender }, to: [{ email }], subject, textContent: text }),
+      })
+      await response.body?.cancel()
+      if (response.ok) return
+      console.error('Brevo HTTP', response.status)
+    } catch {
+      console.error('Không thể kết nối Brevo.')
+    }
+    throw new AppError('Chưa gửi được email xác thực. Vui lòng thử lại.', 503)
+  }
   const user = process.env.GMAIL_USER
   const pass = process.env.GMAIL_APP_PASSWORD
   if (!user || !pass) throw new AppError('Máy chủ chưa cấu hình Gmail để gửi mã xác thực.', 503)
@@ -13,10 +33,10 @@ export async function sendRegistrationEmail(email, code, subject = 'Mã xác th�
   })
   try {
     await mail.sendMail({
-      from: { name: 'Thư viện công cộng', address: user },
+      from: { name, address: user },
       to: email,
       subject,
-      text: `Mã xác thực của bạn là ${code}. Mã có hiệu lực trong 3 phút.`,
+      text,
     })
   } catch {
     throw new AppError('Chưa gửi được email xác thực. Vui lòng thử lại.', 503)

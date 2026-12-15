@@ -23,6 +23,6 @@ export function errorHandler(err, _req, res, _next) {
     return res.status(err.statusCode || 400).json(body)
   }
 
-  console.error('[Unhandled Error]', err)
+  console.error('[Unhandled Error]', process.env.NODE_ENV === 'production' ? err.code || err.name : err)
   return res.status(500).json({ message: 'Lỗi hệ thống. Vui lòng thử lại sau.' })
 }
