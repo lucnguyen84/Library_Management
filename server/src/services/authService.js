@@ -26,6 +26,16 @@ export function createAuthService({
   const otp = createRegistrationOtp(sendEmail, now)
   const resetOtp = createRegistrationOtp((email, code) => sendEmail(email, code, 'Mã đặt lại mật khẩu thư viện'), now)
   const tickets = new Map()
+  const clock = now || Date.now
+  // Bind a recent Google sign-in to the current password, including legacy random hashes.
+  const passwordTag = user => crypto.createHmac('sha256', jwtSecret)
+    .update(JSON.stringify(['google-password', user.id, user.email, user.password_hash])).digest('hex')
+  function canSetPassword(user, proof) {
+    return proof?.until > clock() && proof.tag === passwordTag(user)
+  }
+  function sessionUser(user, proof) {
+    return { ...toPublicUser(user), googlePasswordUntil: canSetPassword(user, proof) ? proof.until : null }
+  }
   return {
     async requestReset(payload) {
       const email = typeof payload?.email === 'string' ? payload.email.trim().toLowerCase() : ''
@@ -95,19 +105,24 @@ export function createAuthService({
       }
     },
 
-    async updateProfile(id, payload) {
+    async updateProfile(id, payload, proof) {
       const { value, errors } = validateProfileInput(payload)
       if (errors) throw new AppError(Object.values(errors)[0], 400, errors)
-      return { user: toPublicUser(await userModel.updateProfile(id, value)) }
+      return { user: sessionUser(await userModel.updateProfile(id, value), proof) }
     },
 
-    async changePassword(id, payload) {
+    async changePassword(id, payload, proof) {
       const { current_password, new_password } = payload || {}
       if (typeof new_password !== 'string' || new_password.length < 6 || Buffer.byteLength(new_password) > 72) {
         throw new AppError('Mật khẩu mới cần ít nhất 6 ký tự và tối đa 72 byte.', 400)
       }
       const user = await userModel.findById(id)
-      if (!user || typeof current_password !== 'string' || !await bcrypt.compare(current_password, user.password_hash)) {
+      if (!user || user.status !== 'active') throw new AppError('Phiên đăng nhập không hợp lệ.', 401)
+      if (!current_password && proof && !canSetPassword(user, proof)) {
+        throw new AppError('Vui lòng đăng nhập lại bằng Google hoặc nhập mật khẩu hiện tại.', 409)
+      }
+      if (!canSetPassword(user, proof) &&
+          (typeof current_password !== 'string' || !await bcrypt.compare(current_password, user.password_hash))) {
         throw new AppError('Mật khẩu hiện tại không chính xác.', 400)
       }
       const hash = await bcrypt.hash(new_password, BCRYPT_SALT_ROUNDS)
@@ -193,14 +208,15 @@ export function createAuthService({
         )
       }
 
-      const token = signAccessToken(user, jwtSecret, jwtExpiresIn)
-      return {
-        token,
-        user: toPublicUser(user),
+      const proof = {
+        until: Math.min(googleProfile.issuedAt, clock()) + 10 * 60_000,
+        tag: passwordTag(user),
       }
+      const token = signAccessToken(user, jwtSecret, jwtExpiresIn, proof)
+      return { token, user: sessionUser(user, proof) }
     },
 
-    async getCurrentUser(userId) {
+    async getCurrentUser(userId, proof) {
       const user = await userModel.findById(userId)
       if (!user) {
         throw new AppError('Phiên đăng nhập không hợp lệ.', 401)
@@ -209,7 +225,7 @@ export function createAuthService({
         throw new AppError('Tài khoản của bạn đã bị khóa.', 403)
       }
       return {
-        user: toPublicUser(user),
+        user: sessionUser(user, proof),
       }
     },
   }

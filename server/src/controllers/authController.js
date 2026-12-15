@@ -33,13 +33,13 @@ export function createAuthController(authService) {
 
     async updateProfile(req, res, next) {
       try {
-        res.json(await authService.updateProfile(req.auth.userId, req.body))
+        res.json(await authService.updateProfile(req.auth.userId, req.body, req.auth.googleProof))
       } catch (err) { next(err) }
     },
 
     async changePassword(req, res, next) {
       try {
-        res.json(await authService.changePassword(req.auth.userId, req.body))
+        res.json(await authService.changePassword(req.auth.userId, req.body, req.auth.googleProof))
       } catch (err) { next(err) }
     },
 
@@ -63,7 +63,7 @@ export function createAuthController(authService) {
 
     async me(req, res, next) {
       try {
-        const result = await authService.getCurrentUser(req.auth.userId)
+        const result = await authService.getCurrentUser(req.auth.userId, req.auth.googleProof)
         res.status(200).json(result)
       } catch (err) {
         next(err)

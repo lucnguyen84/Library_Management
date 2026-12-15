@@ -5,11 +5,11 @@ import { AppError } from './appError.js'
 /**
  * Signs a JWT access token containing user ID (sub) and role.
  */
-export function signAccessToken(user, secret = env.JWT_SECRET, expiresIn = env.JWT_EXPIRES_IN) {
+export function signAccessToken(user, secret = env.JWT_SECRET, expiresIn = env.JWT_EXPIRES_IN, googleProof) {
   if (!secret || !secret.trim()) {
     throw new Error('JWT_SECRET chưa được cấu hình.')
   }
-  return jwt.sign({ sub: user.id, role: user.role }, secret, { expiresIn })
+  return jwt.sign({ sub: user.id, role: user.role, googleProof }, secret, { expiresIn })
 }
 
 /**

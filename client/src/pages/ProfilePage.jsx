@@ -12,6 +12,15 @@ import Badge from '../components/ui/Badge'
 
 export default function ProfilePage() {
   const { user, updateUser } = useAuth()
+  const [expired, setExpired] = useState(false)
+  const until = user?.googlePasswordUntil
+  const settingPassword = !expired && until > Date.now()
+  useEffect(() => {
+    setExpired(false)
+    if (!until) return
+    const timer = setTimeout(() => setExpired(true), Math.max(0, until - Date.now()))
+    return () => clearTimeout(timer)
+  }, [until])
   const toast = useToast()
 
   const [fullName, setFullName] = useState(user?.full_name || '')
@@ -68,7 +77,8 @@ export default function ProfilePage() {
   const handleChangePassword = async (e) => {
     e.preventDefault()
     const errs = {
-      current_password: validateRequired(pwForm.current_password, 'mật khẩu hiện tại'),
+      current_password: settingPassword || pwForm.current_password.trim() ? ''
+        : 'Nhập mật khẩu hiện tại hoặc đăng nhập lại bằng Google để đặt mật khẩu thư viện.',
       new_password: validatePassword(pwForm.new_password, 'mật khẩu mới'),
       confirm_password:
         pwForm.confirm_password !== pwForm.new_password ? 'Mật khẩu xác nhận không khớp.' : '',
@@ -79,11 +89,12 @@ export default function ProfilePage() {
     setSavingPw(true)
     try {
       await authService.changePassword({
-        current_password: pwForm.current_password,
+        current_password: settingPassword ? undefined : pwForm.current_password,
         new_password: pwForm.new_password,
       })
       setPwForm({ current_password: '', new_password: '', confirm_password: '' })
-      toast.success('Đã đổi mật khẩu thành công.')
+      if (until) updateUser(previous => ({ ...previous, googlePasswordUntil: null }))
+      toast.success(settingPassword ? 'Đã đặt mật khẩu đăng nhập thư viện.' : 'Đã đổi mật khẩu thành công.')
     } catch (err) {
       toast.error(err.message)
     } finally {
@@ -162,10 +173,10 @@ export default function ProfilePage() {
         </div>
 
         <div className="card card--padded">
-          <h2 style={{ marginBottom: 'var(--space-4)' }}>Đổi mật khẩu</h2>
+          <h2 style={{ marginBottom: 'var(--space-4)' }}>{settingPassword ? 'Đặt mật khẩu thư viện' : 'Đổi mật khẩu'}</h2>
 
           <form className="form-stack" onSubmit={handleChangePassword} noValidate>
-            <FormField
+            {!settingPassword && <FormField
               id="pw-current"
               label="Mật khẩu hiện tại"
               required
@@ -178,7 +189,8 @@ export default function ProfilePage() {
                 value={pwForm.current_password}
                 onChange={(e) => updatePasswordField('current_password', e.target.value)}
               />
-            </FormField>
+            </FormField>}
+            {expired && <p role="status" className="field__hint">Đã hết 10 phút. Bạn có thể đăng nhập lại bằng Google để đặt mật khẩu.</p>}
 
             <FormField id="pw-new" label="Mật khẩu mới" required error={pwErrors.new_password}>
               <GuidedPasswordInput
@@ -209,7 +221,7 @@ export default function ProfilePage() {
             <div>
               <Button type="submit" variant="secondary" disabled={savingPw}>
                 <Key size={16} aria-hidden="true" />
-                {savingPw ? 'Đang cập nhật...' : 'Cập nhật mật khẩu'}
+                {savingPw ? 'Đang cập nhật...' : settingPassword ? 'Đặt mật khẩu' : 'Cập nhật mật khẩu'}
               </Button>
             </div>
           </form>
