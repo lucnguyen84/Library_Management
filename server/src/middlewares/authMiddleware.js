@@ -30,7 +30,7 @@ export function createAuthenticate({
         throw new AppError('Tài khoản của bạn đã bị khóa.', 403)
       }
 
-      req.auth = { userId: user.id, role: user.role }
+      req.auth = { userId: user.id, role: user.role, googleProof: decoded.googleProof }
       req.user = toPublicUser(user)
       next()
     } catch (err) {

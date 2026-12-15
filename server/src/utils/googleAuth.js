@@ -46,6 +46,6 @@ export function createGoogleTokenVerifier(googleClientId = env.GOOGLE_CLIENT_ID)
       email.split('@')[0].slice(0, 100) ||
       'Bạn đọc Google'
 
-    return { email, full_name }
+    return { email, full_name, issuedAt: payload.iat * 1000 }
   }
 }

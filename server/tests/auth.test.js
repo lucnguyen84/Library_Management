@@ -19,6 +19,12 @@ function createFakeUserModel(initialRows = []) {
     async findById(id) {
       return rows.find((u) => u.id === Number(id)) || null
     },
+    async changePassword(id, previous, next) {
+      const row = rows.find(u => u.id === id && u.password_hash === previous)
+      if (!row) return false
+      row.password_hash = next
+      return true
+    },
     async createMember({ full_name, email, password_hash, phone }) {
       if (rows.some((u) => u.email.toLowerCase() === email.toLowerCase())) {
         const dupErr = new Error('Duplicate entry')
@@ -120,7 +126,7 @@ describe('Auth API (/api/auth)', () => {
         if (!profile) {
           throw new AppError('Xác thực Google không hợp lệ hoặc đã hết hạn.', 401)
         }
-        return profile
+        return { ...profile, issuedAt: clock }
       },
     })
 
@@ -371,6 +377,42 @@ describe('Auth API (/api/auth)', () => {
     })
     assert.equal(status, 200)
     assert.equal(data.ok, true)
+  })
+
+  it('allows one password setup after Google login and requires the password afterwards', async () => {
+    const login = await requestJson(baseUrl, '/api/auth/google', {
+      method: 'POST', body: { credential: 'token-new-user' },
+    })
+    const { token, user } = login.data
+    const me = async () => (await requestJson(baseUrl, '/api/auth/me', { token })).data.user
+    assert.equal(user.googlePasswordUntil, clock + 600000)
+    assert.equal((await me()).googlePasswordUntil, user.googlePasswordUntil)
+    const change = (jwt, body) => requestJson(baseUrl, '/api/auth/password', {
+      method: 'PATCH', token: jwt, body,
+    })
+    const body = { new_password: 'Library123' }
+    assert.equal((await change(token, { new_password: 'abc' })).status, 400)
+    assert.equal((await change(token, body)).status, 200)
+    assert.equal((await me()).googlePasswordUntil, null)
+    assert.equal((await change(token, body)).status, 409)
+    const password = await requestJson(baseUrl, '/api/auth/login', {
+      method: 'POST', body: { email: user.email, password: body.new_password },
+    })
+    assert.equal(password.status, 200)
+    assert.equal((await change(password.data.token, { ...body, googleProof: true })).status, 400)
+    assert.equal((await change(password.data.token, { ...body, current_password: body.new_password })).status, 200)
+  })
+
+  it('expires the Google password setup window for an existing account', async () => {
+    const { data } = await requestJson(baseUrl, '/api/auth/google', {
+      method: 'POST', body: { credential: 'token-existing-librarian' },
+    })
+    assert.ok(data.user.googlePasswordUntil)
+    clock += 600001
+    const result = await requestJson(baseUrl, '/api/auth/password', {
+      method: 'PATCH', token: data.token, body: { new_password: 'Library123' },
+    })
+    assert.equal(result.status, 409)
   })
 
   it('POST /api/auth/google rejects missing or invalid credential', async () => {
