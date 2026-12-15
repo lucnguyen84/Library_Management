@@ -78,6 +78,7 @@ BEGIN
     END;
     START TRANSACTION;
 
+    -- BEGIN PRODUCTION CATALOG
     INSERT INTO categories(name, description) SELECT 'Văn học', 'Tiểu thuyết, truyện ngắn, văn học Việt Nam và thế giới.' WHERE NOT EXISTS (SELECT 1 FROM categories WHERE name = 'Văn học');
 
     INSERT INTO categories(name, description) SELECT 'Khoa học', 'Vật lý, thiên văn, sinh học và khoa học thường thức.' WHERE NOT EXISTS (SELECT 1 FROM categories WHERE name = 'Khoa học');
@@ -240,6 +241,7 @@ BEGIN
       AND NOT EXISTS (SELECT 1 FROM book_copies WHERE barcode = 'CN-004')
     HAVING COUNT(*) > 0;
 
+    -- END PRODUCTION CATALOG
     -- Optional local credentials are provided as session variables.
     UPDATE users SET password_hash = @demo_reader_hash, status = 'active', phone = COALESCE(phone, '0912345678')
     WHERE email = 'reader@demo.invalid' AND role = 'member' AND @demo_reader_hash IS NOT NULL;
@@ -272,6 +274,7 @@ DELIMITER ;
 CALL seed_library_catalog();
 DROP PROCEDURE seed_library_catalog;
 
+-- BEGIN EXTENDED CATALOG
 -- Danh mục đọc mở rộng. Mã kho cố định giúp nhập lại mà không tạo thêm bản sao.
 CREATE TEMPORARY TABLE seed_reading_list (
     stock_code VARCHAR(40) PRIMARY KEY,

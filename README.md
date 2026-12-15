@@ -4,6 +4,8 @@
 
 ## Tài liệu
 
+- [Triển khai Vercel, Render và MySQL](docs/DEPLOY.md)
+
 - [Tổng quan dự án và cấu trúc thư mục](docs/README.md)
 - [Hướng dẫn cài đặt và chạy local](docs/SETUP.md)
 - [Đặc tả chức năng](FUNCTIONAL_SPECIFICATION.md)

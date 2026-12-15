@@ -3,6 +3,7 @@ SET NAMES utf8mb4;
 CREATE DATABASE IF NOT EXISTS library_db CHARACTER SET utf8mb4;
 USE library_db;
 
+-- BEGIN FRESH SCHEMA
 CREATE TABLE IF NOT EXISTS users (
     id INT AUTO_INCREMENT PRIMARY KEY,
     full_name VARCHAR(100) NOT NULL,
@@ -115,6 +116,7 @@ CREATE TABLE IF NOT EXISTS reviews (
     FOREIGN KEY (moderated_by) REFERENCES users(id) ON DELETE SET NULL
 ) ENGINE=InnoDB;
 
+-- END FRESH SCHEMA
 -- Upgrade existing pre-reservation tables when this schema is run again.
 SET @pickup_schema_sql = IF(EXISTS (
     SELECT 1 FROM information_schema.COLUMNS
