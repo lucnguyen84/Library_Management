@@ -5,6 +5,40 @@ import { OAuth2Client } from 'google-auth-library'
 import { assertRequiredEnv, env } from '../src/config/env.js'
 import { sendRegistrationEmail } from '../src/services/registrationOtp.js'
 import { createApp } from '../src/app.js'
+import { connectOnStartup, mysqlLimit } from '../src/config/db.js'
+
+test('MySQL retries concurrent limits only, never hourly or unidentified limits', async () => {
+  for (const resource of ['max_user_connections', 'max_connections_per_hour', 'max_questions', 'unknown']) {
+    const error = Object.assign(new Error(), {
+      code: 'ER_USER_LIMIT_REACHED', sqlMessage: `User 'example' has exceeded the '${resource}' resource`,
+    })
+    assert.equal(mysqlLimit(error), resource)
+    const waits = []
+    await assert.rejects(connectOnStartup(async () => { throw error }, ms => waits.push(ms)), error)
+    assert.deepEqual(waits, resource === 'max_user_connections' ? [5e3, 10e3, 20e3, 40e3] : [])
+  }
+})
+
+test('MySQL startup recovers from timeout and stops once connected', async () => {
+  const waits = []
+  let calls = 0
+  await connectOnStartup(async () => {
+    if (++calls === 1) throw Object.assign(new Error(), { code: 'ETIMEDOUT' })
+  }, ms => waits.push(ms))
+  assert.equal(calls, 2)
+  assert.deepEqual(waits, [1000])
+})
+
+test('MySQL startup bounds retries and fails immediately on invalid credentials', async () => {
+  for (const [code, expected] of [['ETIMEDOUT', 5], ['ER_ACCESS_DENIED_ERROR', 1]]) {
+    let calls = 0
+    await assert.rejects(connectOnStartup(async () => {
+      calls++
+      throw Object.assign(new Error(), { code })
+    }, () => {}), { code })
+    assert.equal(calls, expected)
+  }
+})
 
 const production = {
   NODE_ENV: 'production', RENDER: 'true', JWT_SECRET: 'x'.repeat(48),
