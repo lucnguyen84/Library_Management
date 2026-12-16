@@ -48,16 +48,17 @@ test('librarian inventory, competing checkouts, return and review moderation', {
     if (expected !== undefined) assert.equal(response.status, expected, method + ' ' + path + ' ' + JSON.stringify(data))
     return { data, status: response.status }
   }
-  async function loginAs(role) {
+  async function loginAs(role, phone = null) {
     const email = prefix + userIds.length + '@example.invalid'
-    const [user] = await pool.execute('INSERT INTO users (full_name, email, password_hash, role) VALUES (?, ?, ?, ?)',
-      [prefix, email, hash, role])
+    const [user] = await pool.execute('INSERT INTO users (full_name, email, password_hash, role, phone) VALUES (?, ?, ?, ?, ?)',
+      [prefix, email, hash, role, phone])
     userIds.push(user.insertId)
     const { data } = await request('POST', '/auth/login', '', { email, password }, 200)
     return data.token
   }
 
-  const librarian = await loginAs('librarian')
+  const librarianPhone = '0987654321'
+  const librarian = await loginAs('librarian', librarianPhone)
   const readers = [await loginAs('member'), await loginAs('member')]
   const admin = await loginAs('admin')
   const staff = async (method, path, body, status = 200) => (await request(method, path, librarian, body, status)).data
@@ -156,7 +157,17 @@ test('librarian inventory, competing checkouts, return and review moderation', {
   const updated = await request('GET', '/borrows/me', readers[winner], undefined, 200)
   assert.equal(updated.data.items.find(item => item.id === loans[winner]).due_date, dates.extended)
   await staff('PATCH', loanPath + '/extend', { due_date: dates.original }, 409)
-  await staff('PATCH', loanPath + '/return', { copy_status: 'damaged', condition_note: 'Repair cover' })
+  await staff('PATCH', loanPath + '/return', { copy_status: 'damaged', condition_note: 'Repair cover', staff_note: 'Thank you' })
+  const returned = await request('GET', '/borrows/me?status=returned', readers[winner], undefined, 200)
+  const detail = returned.data.items.find(row => row.id === loans[winner])
+  assert.equal(detail.processed_by_name, prefix)
+  assert.equal(detail.processed_by_phone, librarianPhone)
+  assert.equal(detail.pickup_phone, contact.phone)
+  assert.equal(detail.staff_note, 'Thank you')
+  assert.equal(detail.reject_reason, null)
+  assert.ok(detail.return_date)
+  const other = await request('GET', '/borrows/me', readers[1 - winner], undefined, 200)
+  assert.ok(!other.data.items.some(row => row.id === detail.id))
   await staff('PATCH', loanPath + '/extend', { due_date: '2099-01-01' }, 409)
   assert.equal((await staff('GET', `/books/${bookId}/copies`)).items[0].status, 'damaged')
   const review = await request('POST', `/books/${bookId}/reviews`, readers[winner], { rating: 5, comment: 'Great book' }, 201)

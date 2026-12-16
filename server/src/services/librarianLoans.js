@@ -103,16 +103,18 @@ export async function extendLoan(pool, id, staffId, dueDate) {
   return { id, due_date: dueDate }
 }
 
-export function returnLoan(pool, id, staffId, copyStatus, note) {
+export function returnLoan(pool, id, staffId, copyStatus, note, staffNote = null) {
   return processLoan(pool, id, 'borrowing', async (connection, loan) => {
     const [copy] = await connection.execute(
       "UPDATE book_copies SET status = ?, condition_note = COALESCE(?, condition_note) WHERE id = ? AND status = 'borrowed'",
       [copyStatus, note, loan.copy_id]
     )
     if (!copy.affectedRows) throw new AppError('Trạng thái bản sao không khớp với phiếu mượn.', 409)
+    // Returned and rejected/cancelled are mutually exclusive final states.
+    // The existing per-loan reason column stores the public note for that outcome.
     await connection.execute(
-      "UPDATE borrow_records SET status = 'returned', return_date = NOW(), processed_by = ? WHERE id = ?",
-      [staffId, id]
+      "UPDATE borrow_records SET status = 'returned', return_date = NOW(), processed_by = ?, reject_reason = ? WHERE id = ?",
+      [staffId, staffNote, id]
     )
   })
 }

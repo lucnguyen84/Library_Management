@@ -6,10 +6,15 @@ import { AppError } from '../utils/appError.js'
 
 const overdue = "COALESCE(r.status = 'borrowing' AND r.due_date < CURRENT_DATE, 0)"
 const loans = `
-  SELECT r.*, DATE_FORMAT(r.due_date, '%Y-%m-%d') AS due_date,
+  SELECT r.id, r.user_id, r.book_id, r.copy_id, r.status, r.request_date, r.pickup_date, r.reader_note,
+         r.hold_until, r.received_at, r.pickup_phone, r.pickup_address, r.approved_date,
+         DATE_FORMAT(r.due_date, '%Y-%m-%d') AS due_date, r.return_date, r.processed_by,
+         CASE WHEN r.status = 'returned' THEN r.reject_reason END AS staff_note,
+         CASE WHEN r.status IN ('cancelled', 'rejected') THEN r.reject_reason END AS reject_reason,
          u.full_name AS user_name, u.phone AS reader_phone, u.email AS user_email, b.title AS book_title,
          a.name AS book_author, b.cover_url AS book_cover_url, c.barcode AS copy_barcode,
-         c.status AS copy_status, p.full_name AS processed_by_name, ${overdue} AS is_overdue
+         c.status AS copy_status, p.full_name AS processed_by_name, p.phone AS processed_by_phone,
+         ${overdue} AS is_overdue
   FROM borrow_records r JOIN users u ON u.id = r.user_id
   JOIN books b ON b.id = r.book_id JOIN authors a ON a.id = b.author_id
   LEFT JOIN book_copies c ON c.id = r.copy_id LEFT JOIN users p ON p.id = r.processed_by

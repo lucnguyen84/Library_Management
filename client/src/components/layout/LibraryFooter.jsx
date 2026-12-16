@@ -1,14 +1,55 @@
 import React, { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { BookOpen, FacebookLogo, Envelope, Phone } from '@phosphor-icons/react'
+import { BookOpen, CaretDown, FacebookLogo, Envelope, Phone } from '@phosphor-icons/react'
 import Modal from '../ui/Modal'
 
 const help = {
-  'Giới thiệu': 'Thư viện Công cộng kết nối bạn đọc với sách văn học, khoa học, lịch sử, công nghệ và kỹ năng.',
-  'Hướng dẫn mượn sách': 'Đăng nhập bằng tài khoản bạn đọc, mở đầu sách và chọn “Gửi yêu cầu mượn sách”. Chọn ngày lấy rồi theo dõi kết quả trong “Phiếu mượn của tôi”.',
-  'Quy định thư viện': 'Mỗi bạn đọc được mở tối đa 5 phiếu, tính cả phiếu chờ duyệt, chờ nhận và đang mượn. Hạn trả là 14 ngày kể từ ngày nhận sách.',
-  'Câu hỏi thường gặp': 'Làm sao hủy yêu cầu? Mở “Phiếu mượn của tôi” và chọn “Hủy phiếu” khi phiếu còn chờ duyệt. Khi nào được đánh giá sách? Sau khi thủ thư xác nhận đã nhận lại sách.',
-  'Liên hệ': 'Bạn có thể gặp thủ thư tại quầy mượn trả để được hỗ trợ về tài khoản, sách và phiếu mượn.',
+  'Giới thiệu': [
+    ['Khám phá kho sách', 'Tìm sách theo tên, tác giả hoặc ISBN. Bạn có thể lọc theo thể loại và xem số bản còn sẵn trước khi đến thư viện.'],
+    ['Đồng hành cùng Bookie', 'Nhấn vào Bookie và kể về chủ đề bạn quan tâm để nhận gợi ý sách hoặc xem tóm tắt nội dung.'],
+  ],
+  'Hướng dẫn mượn sách': [
+    ['1. Chọn sách', 'Đăng nhập bằng tài khoản bạn đọc. Trong “Danh mục sách”, mở cuốn còn bản sẵn và chọn “Gửi yêu cầu mượn sách”.'],
+    ['2. Hẹn ngày lấy', 'Chọn ngày đến thư viện, thêm ghi chú nếu cần rồi nhấn “Gửi yêu cầu”.'],
+    ['3. Theo dõi và nhận sách', 'Mở “Phiếu mượn của tôi”. Khi phiếu chuyển sang “Chờ nhận”, xem hạn giữ trong “Chi tiết” và đến quầy trước thời điểm đó.'],
+    ['4. Trả sách', 'Kiểm tra hạn trả trên phiếu và mang sách đến quầy. Sau khi thủ thư xác nhận, phiếu sẽ chuyển sang “Đã trả”.'],
+  ],
+  'Quy định thư viện': [
+    ['Hạn mức mượn', 'Mỗi bạn đọc được mở tối đa 5 phiếu, tính cả phiếu chờ duyệt, chờ nhận và đang mượn. Mỗi đầu sách chỉ được có một phiếu đang mở.'],
+    ['Thời gian giữ sách', 'Sách được giữ đến hết ngày hẹn lấy. Nếu thủ thư duyệt trong ngày hẹn, sách được giữ 24 giờ kể từ lúc duyệt.'],
+    ['Hạn trả và gia hạn', 'Hạn trả mặc định là 14 ngày kể từ ngày nhận sách. Nếu cần thêm thời gian, bạn có thể đề nghị thủ thư gia hạn.'],
+    ['Sách quá hạn', 'Bạn chưa thể gửi yêu cầu mượn mới khi còn sách quá hạn. Hãy đến quầy trả sách hoặc liên hệ thủ thư để được hỗ trợ.'],
+  ],
+  'Câu hỏi thường gặp': [
+    ['Làm sao để hủy yêu cầu mượn sách?', 'Vào “Phiếu mượn của tôi”, tìm phiếu đang “Chờ duyệt”, nhấn “Hủy phiếu” rồi xác nhận. Bạn chỉ có thể tự hủy khi phiếu còn chờ duyệt.'],
+    ['Nếu tôi không đến lấy sách đúng hẹn thì sao?', 'Mở “Chi tiết” để xem “Hạn giữ phiếu mượn”. Khi hết hạn, hệ thống tự hủy phiếu và trả sách về kho. Bạn có thể gửi yêu cầu mới nếu sách còn sẵn.'],
+    ['Tôi có thể gia hạn ngày trả sách không?', 'Bạn có thể đề nghị thủ thư gia hạn cả khi sách đã quá hạn. Sau khi thủ thư xác nhận, xem hạn trả mới trong “Phiếu mượn của tôi”.'],
+    ['Tôi liên hệ thủ thư xử lý phiếu bằng cách nào?', 'Nhấn “Chi tiết” trên phiếu để xem tên và số điện thoại của thủ thư xử lý gần nhất. Nếu chưa có số điện thoại, bạn có thể đến quầy mượn trả.'],
+    ['Khi nào tôi có thể đánh giá sách?', 'Khi phiếu chuyển sang “Đã trả”, nhấn “Viết / xem đánh giá” ngay dưới nút “Chi tiết”. Bạn có thể chấm từ 1 đến 5 sao và viết nhận xét.'],
+  ],
+  'Liên hệ': [
+    ['Tại quầy mượn trả', 'Gặp thủ thư để được hỗ trợ về tài khoản, tìm sách hoặc gia hạn. Nếu cần tra cứu phiếu, hãy chuẩn bị mã phiếu và tên sách.'],
+    ['Theo phiếu mượn', 'Mở “Phiếu mượn của tôi” và chọn “Chi tiết” để xem thông tin liên hệ của thủ thư đã xử lý phiếu.'],
+  ],
+}
+
+function HelpContent({ topic }) {
+  const isFaq = topic === 'Câu hỏi thường gặp'
+  return (
+    <div className="footer-help">
+      {help[topic].map(([title, text]) => isFaq ? (
+        <details key={title} name="library-faq">
+          <summary>{title}<CaretDown size={18} weight="bold" aria-hidden="true" /></summary>
+          <p>{text}</p>
+        </details>
+      ) : (
+        <section key={title}>
+          <strong>{title}</strong>
+          <p>{text}</p>
+        </section>
+      ))}
+    </div>
+  )
 }
 
 export default function LibraryFooter() {
@@ -37,6 +78,8 @@ export default function LibraryFooter() {
         <div className="footer-icons" aria-hidden="true"><FacebookLogo /><Envelope /><Phone /></div>
       </div>
     </div>
-    <Modal isOpen={!!topic} title={topic} onClose={() => setTopic('')}><p>{help[topic]}</p></Modal>
+    <Modal isOpen={!!topic} title={topic} onClose={() => setTopic('')}>
+      {topic && <HelpContent topic={topic} />}
+    </Modal>
   </footer>
 }

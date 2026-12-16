@@ -17,8 +17,9 @@ export function AuthProvider({ children }) {
     }
     try {
       const data = await authService.getMe()
-      setUser(data.user)
+      if (getStoredToken() === token) setUser(data.user)
     } catch {
+      if (getStoredToken() !== token) return
       setStoredToken(null)
       setUser(null)
     } finally {
@@ -52,13 +53,16 @@ export function AuthProvider({ children }) {
   }, [])
 
   const logout = useCallback(async () => {
+    const token = getStoredToken()
     try {
       await authService.logout()
     } catch {
       // Bỏ qua lỗi mạng khi đăng xuất cục bộ
     }
-    setStoredToken(null)
-    setUser(null)
+    if (getStoredToken() === token) {
+      setStoredToken(null)
+      setUser(null)
+    }
   }, [])
 
   const updateUser = useCallback((updatedUser) => {
