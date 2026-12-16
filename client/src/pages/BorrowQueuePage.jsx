@@ -16,14 +16,13 @@ import { useAuth } from '../context/AuthContext'
 import { useToast } from '../context/ToastContext'
 import {
   BORROW_STATUS_META,
-  COPY_STATUS_META,
   formatDate,
-  formatDateTime,
   getEffectiveBorrowStatus,
 } from '../utils/formatters'
 import Badge from '../components/ui/Badge'
 import Button from '../components/ui/Button'
 import Modal from '../components/ui/Modal'
+import LoanDetails from '../components/LoanDetails'
 import FormField from '../components/ui/FormField'
 import { EmptyState, ErrorState, TableSkeleton } from '../components/ui/StateViews'
 
@@ -67,6 +66,7 @@ export default function BorrowQueuePage() {
   const [returnTarget, setReturnTarget] = useState(null)
   const [returnCopyStatus, setReturnCopyStatus] = useState('available')
   const [returnNote, setReturnNote] = useState('')
+  const [staffNote, setStaffNote] = useState('')
 
   const fetchData = useCallback(signal =>
     borrowService.getAllBorrows({ status: statusFilter, search }, signal), [statusFilter, search, user?.id, user?.role])
@@ -212,6 +212,7 @@ export default function BorrowQueuePage() {
     setReturnTarget(rec)
     setReturnCopyStatus('available')
     setReturnNote('')
+    setStaffNote('')
     setActionError('')
   }
 
@@ -223,6 +224,7 @@ export default function BorrowQueuePage() {
       await borrowService.returnBorrow(returnTarget.id, {
         copy_status: returnCopyStatus,
         condition_note: returnNote.trim(),
+        staff_note: staffNote.trim(),
       })
       toast.success(`Đã xác nhận nhận trả bản sao ${returnTarget.copy_barcode}.`)
       setReturnTarget(null)
@@ -329,8 +331,8 @@ export default function BorrowQueuePage() {
 
       {detail && (
         <Modal isOpen size="lg" onClose={() => setDetail(null)} title={`Chi tiết phiếu #${detail.id}`}
-          footer={<div className="table-actions">
-            <Button variant="secondary" onClick={() => setDetail(null)}>Đóng</Button>
+          footer={<div className="loan-detail-actions">
+            <Button variant="secondary" size="sm" onClick={() => setDetail(null)}>Đóng</Button>
             {canProcess && (<>
             {detail.status === 'pending' ? (
               <>
@@ -349,11 +351,11 @@ export default function BorrowQueuePage() {
               </Button>
             ) : detail.status === 'borrowing' ? (
               <>
-              <Button variant="secondary" size="sm" onClick={() => openExtension(detail)}>Gia hạn</Button>
-              <Button variant="accent" size="sm" onClick={() => { setDetail(null); openReturnModal(detail) }}>
-                <ArrowUUpLeft size={14} aria-hidden="true" />
-                Nhận trả
-              </Button>
+                <Button variant="secondary" size="sm" onClick={() => openExtension(detail)}>Gia hạn</Button>
+                <Button variant="accent" size="sm" onClick={() => { setDetail(null); openReturnModal(detail) }}>
+                  <ArrowUUpLeft size={14} aria-hidden="true" />
+                  Nhận trả
+                </Button>
               </>
             ) : (
               null
@@ -361,25 +363,7 @@ export default function BorrowQueuePage() {
 
             </>)}
           </div>}>
-          <dl className="meta-list loan-details">
-            {[
-              ['Đầu sách', detail.book_title], ['Tác giả', detail.book_author],
-              ['Mã vạch bản sao', detail.copy_barcode || 'Chưa gán'],
-              ['Tình trạng bản sao hiện tại', COPY_STATUS_META[detail.copy_status]?.label],
-              ['Trạng thái phiếu', BORROW_STATUS_META[getEffectiveBorrowStatus(detail)]?.label],
-              ['Bạn đọc', detail.user_name], ['Email', detail.user_email], ['Điện thoại', detail.reader_phone],
-              ['Ngày yêu cầu', formatDateTime(detail.request_date)], ['Ngày hẹn lấy', formatDate(detail.pickup_date)],
-              ['Ngày duyệt', formatDateTime(detail.approved_date)], ['Giữ đến', formatDateTime(detail.hold_until)],
-              ['Ngày giao', formatDateTime(detail.received_at)], ['Hạn trả', formatDate(detail.due_date)],
-              ['Ngày trả', formatDateTime(detail.return_date)], ['Điện thoại khi nhận', detail.pickup_phone],
-              ['Địa chỉ khi nhận', detail.pickup_address], ['Ghi chú của bạn đọc', detail.reader_note],
-              ['Người xử lý', detail.processed_by_name],
-              ...(detail.reject_reason ? [[detail.status === 'cancelled' ? 'Lý do hủy' : 'Lý do từ chối', detail.reject_reason]] : []),
-            ].map(([label, value]) => <div key={label}>
-              <dt className="meta-item__label">{label}</dt>
-              <dd className="meta-item__value">{value || '—'}</dd>
-            </div>)}
-          </dl>
+          <LoanDetails loan={detail} />
         </Modal>
       )}
       {extension && (
@@ -653,7 +637,12 @@ export default function BorrowQueuePage() {
             </select>
           </FormField>
 
-          <FormField id="return-note" label="Ghi chú kiểm tra (tùy chọn)">
+          <FormField id="staff-note" label="Ghi chú gửi bạn đọc (tùy chọn)">
+            <textarea id="staff-note" className="field__input" rows={2} maxLength={255}
+              value={staffNote} onChange={e => setStaffNote(e.target.value)}
+              placeholder="Nội dung sẽ hiển thị trên phiếu mượn của bạn đọc" />
+          </FormField>
+          <FormField id="return-note" label="Ghi chú kiểm tra bản sao (tùy chọn)">
             <input
               id="return-note"
               className="field__input"

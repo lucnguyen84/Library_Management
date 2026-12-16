@@ -2,15 +2,18 @@ export const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '/api').replac
 
 const TOKEN_STORAGE_KEY = 'library_auth_token'
 
+// Discard the old shared login instead of copying it into every newly opened tab.
+window.localStorage.removeItem(TOKEN_STORAGE_KEY)
+
 export function getStoredToken() {
-  return localStorage.getItem(TOKEN_STORAGE_KEY)
+  return sessionStorage.getItem(TOKEN_STORAGE_KEY)
 }
 
 export function setStoredToken(token) {
   if (token) {
-    localStorage.setItem(TOKEN_STORAGE_KEY, token)
+    sessionStorage.setItem(TOKEN_STORAGE_KEY, token)
   } else {
-    localStorage.removeItem(TOKEN_STORAGE_KEY)
+    sessionStorage.removeItem(TOKEN_STORAGE_KEY)
   }
 }
 

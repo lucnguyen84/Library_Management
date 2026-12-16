@@ -113,7 +113,8 @@ export function createLibrarianRouter(authenticate, db = pool) {
   action('patch', '/borrows/:id/extend', (id, body, staffId) =>
     extendLoan(db, id, staffId, body.due_date))
   action('patch', '/borrows/:id/return', (id, body, staffId) =>
-    returnLoan(db, id, staffId, copyCondition(body.copy_status), text(body.condition_note, 'ghi chú', 255)))
+    returnLoan(db, id, staffId, copyCondition(body.copy_status), text(body.condition_note, 'ghi chú', 255),
+      text(body.staff_note, 'ghi chú gửi bạn đọc', 255)))
   action('patch', '/borrows/:id/reject', async (id, body, staffId) => {
     const reason = text(body.reject_reason, 'lý do từ chối', 255, true)
     const [result] = await db.execute(

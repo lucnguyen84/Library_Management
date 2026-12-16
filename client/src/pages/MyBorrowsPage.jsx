@@ -21,6 +21,7 @@ import {
 import Badge from '../components/ui/Badge'
 import Button from '../components/ui/Button'
 import Modal from '../components/ui/Modal'
+import LoanDetails from '../components/LoanDetails'
 import { EmptyState, ErrorState, TableSkeleton } from '../components/ui/StateViews'
 
 const STATUS_TABS = [
@@ -39,6 +40,7 @@ export default function MyBorrowsPage() {
   const [statusFilter, setStatusFilter] = useState('')
 
   const [cancelTarget, setCancelTarget] = useState(null)
+  const [detail, setDetail] = useState(null)
   const [cancelling, setCancelling] = useState(false)
 
   const fetchData = useCallback(signal =>
@@ -157,7 +159,7 @@ export default function MyBorrowsPage() {
         />
       ) : (
         <div className="table-wrap">
-          <table className="data-table">
+          <table className="data-table my-borrows-table">
             <thead>
               <tr>
                 <th>Đầu sách</th>
@@ -165,7 +167,7 @@ export default function MyBorrowsPage() {
                 <th>Trạng thái</th>
                 <th>Ngày yêu cầu</th>
                 <th>Hạn trả / Ngày trả</th>
-                <th>Ghi chú</th>
+                <th>Ghi chú của thủ thư</th>
                 <th>Thao tác</th>
               </tr>
             </thead>
@@ -215,7 +217,7 @@ export default function MyBorrowsPage() {
                           Hạn: {formatDate(rec.due_date)}
                         </div>
                       ) : (
-                        <span className="text-muted">{rec.status === 'reserved' ? 'Giữ đến ' + formatDateTime(rec.hold_until) : 'Chưa gán'}</span>
+                        <span className="text-muted">{rec.status === 'reserved' ? 'Hạn giữ phiếu mượn: ' + formatDateTime(rec.hold_until) : 'Chưa gán'}</span>
                       )}
                       {rec.return_date ? (
                         <div className="text-xs text-muted">Trả: {formatDate(rec.return_date)}</div>
@@ -224,29 +226,29 @@ export default function MyBorrowsPage() {
                     <td className="text-sm" style={{ maxWidth: '240px' }}>
                       {rec.reject_reason ? (
                         <span style={{ color: 'var(--color-danger)' }}>{rec.status === 'cancelled' ? 'Lý do hủy' : 'Lý do từ chối'}: {rec.reject_reason}</span>
-                      ) : rec.status === 'returned' ? (
-                        <Link to={`/books/${rec.book_id}`} className="text-xs" style={{ fontWeight: 600 }}>
-                          Viết / xem đánh giá →
-                        </Link>
+                      ) : rec.staff_note ? (
+                        <span style={{ overflowWrap: 'anywhere' }}>{rec.staff_note}</span>
                       ) : (
                         <span className="text-muted">—</span>
                       )}
                     </td>
                     <td>
-                      {rec.status === 'pending' ? (
-                        <Button
-                          variant="danger-outline"
-                          size="sm"
-                          onClick={() => setCancelTarget(rec)}
-                        >
-                          <XCircle size={14} aria-hidden="true" />
-                          Hủy phiếu
+                      <div className="my-borrows-actions">
+                        <Button variant="secondary" size="sm" aria-label={`Chi tiết phiếu #${rec.id}`} onClick={() => setDetail(rec)}>
+                          Chi tiết
                         </Button>
-                      ) : (
-                        <Link to={`/books/${rec.book_id}`} className="btn btn--ghost btn--sm">
-                          Xem sách
-                        </Link>
-                      )}
+                        {rec.status === 'returned' && (
+                          <Link to={`/books/${rec.book_id}#reviews`} className="btn btn--sm btn--accent">
+                            Viết / xem đánh giá
+                          </Link>
+                        )}
+                        {rec.status === 'pending' && (
+                          <Button variant="danger-outline" size="sm" onClick={() => setCancelTarget(rec)}>
+                            <XCircle size={14} aria-hidden="true" />
+                            Hủy phiếu
+                          </Button>
+                        )}
+                      </div>
                     </td>
                   </tr>
                 )
@@ -256,6 +258,16 @@ export default function MyBorrowsPage() {
         </div>
       )}
       {!loading && !error && <Pagination list={list} label="phiếu mượn của tôi" />}
+
+      {detail && (
+        <Modal isOpen size="lg" title={`Chi tiết phiếu #${detail.id}`} onClose={() => setDetail(null)}
+          footer={<>
+            <Button variant="secondary" onClick={() => setDetail(null)}>Đóng</Button>
+            <Link to={`/books/${detail.book_id}`} className="btn btn--primary">Xem sách</Link>
+          </>}>
+          <LoanDetails loan={detail} />
+        </Modal>
+      )}
 
       <Modal
         isOpen={Boolean(cancelTarget)}

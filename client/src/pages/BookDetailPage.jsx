@@ -1,7 +1,7 @@
-import React, { useCallback, useState } from 'react'
+import React, { useCallback, useEffect, useState } from 'react'
 import useResource from '../hooks/useResource'
 import Pagination, { usePagination } from '../components/ui/Pagination'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import {
   ArrowLeft,
   BookBookmark,
@@ -153,6 +153,12 @@ export default function BookDetailPage() {
     : reviews
   const copyList = usePagination(copies, [id])
   const reviewList = usePagination(otherReviews, [id, user?.id])
+  const { hash } = useLocation()
+  useEffect(() => {
+    if (!loading && book && hash === '#reviews') {
+      document.getElementById('reviews')?.scrollIntoView({ block: 'start' })
+    }
+  }, [loading, book?.id, hash])
 
   if (loading) {
     return <TableSkeleton rows={6} />
@@ -336,7 +342,7 @@ export default function BookDetailPage() {
           ) : null}
 
           {/* Reviews Section */}
-          <section className="card" aria-labelledby="reviews-heading">
+          <section id="reviews" className="card" aria-labelledby="reviews-heading" style={{ scrollMarginTop: '6rem' }}>
             <div className="card__header">
               <div>
                 <h2 id="reviews-heading" style={{ fontSize: '1.15rem' }}>
