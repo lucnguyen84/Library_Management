@@ -130,7 +130,7 @@ export default function AppShell() {
               <BookOpen size={20} weight="fill" />
             </span>
             <span>
-              <span className="brand__title">Thư viện Cộng đồng</span>
+              <span className="brand__title">Thư viện Công cộng</span>
               <span className="brand__subtitle">Không gian tri thức cho mọi người</span>
             </span>
           </Link>
