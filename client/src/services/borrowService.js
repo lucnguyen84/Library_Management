@@ -22,6 +22,9 @@ export const borrowService = {
   rejectBorrow(id, payload) {
     return apiRequest(`/borrows/${id}/reject`, { method: 'PATCH', body: payload })
   },
+  extendBorrow(id, dueDate) {
+    return apiRequest(`/borrows/${id}/extend`, { method: 'PATCH', body: { due_date: dueDate } })
+  },
   returnBorrow(id, payload) {
     return apiRequest(`/borrows/${id}/return`, { method: 'PATCH', body: payload })
   },

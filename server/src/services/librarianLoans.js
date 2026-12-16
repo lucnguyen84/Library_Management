@@ -43,7 +43,7 @@ export function approveLoan(pool, id, staffId, copyId) {
       `SELECT older.id FROM borrow_records older JOIN borrow_records current_loan ON current_loan.id = ?
        WHERE older.book_id = current_loan.book_id AND older.status = 'pending'
          AND (older.request_date, older.id) < (current_loan.request_date, current_loan.id)
-         AND DATE_ADD(COALESCE(older.pickup_date, CURRENT_DATE), INTERVAL 2 DAY) > NOW()
+         AND (older.pickup_date IS NULL OR older.pickup_date >= CURRENT_DATE)
        ORDER BY older.request_date, older.id`, [id]
     )
     if (ahead.length >= available.length) {
@@ -56,8 +56,9 @@ export function approveLoan(pool, id, staffId, copyId) {
     if (!copy.affectedRows) throw new AppError('Bản sao phải thuộc đầu sách này và còn sẵn để giao.', 409)
     const [result] = await connection.execute(
       `UPDATE borrow_records SET status = 'reserved', copy_id = ?, approved_date = NOW(),
-       hold_until = DATE_ADD(COALESCE(pickup_date,CURRENT_DATE), INTERVAL 2 DAY), processed_by = ?
-       WHERE id = ? AND DATE_ADD(COALESCE(pickup_date,CURRENT_DATE), INTERVAL 2 DAY) > NOW()`,
+       hold_until = DATE_ADD(CASE WHEN pickup_date > CURRENT_DATE THEN TIMESTAMP(pickup_date)
+                                  ELSE NOW() END, INTERVAL 24 HOUR), processed_by = ?
+       WHERE id = ? AND (pickup_date IS NULL OR pickup_date >= CURRENT_DATE)`,
       [copyId, staffId, id]
     )
     if (!result.affectedRows) throw new AppError('Ngày hẹn đã qua thời gian giữ sách. Vui lòng từ chối kèm lý do.', 409)
@@ -85,6 +86,21 @@ export function confirmPickup(pool, id, staffId, phone, address) {
       [contactPhone, address, staffId, id])
     if (!result.affectedRows) throw new AppError('Phiếu đã hết thời gian giữ sách.', 409)
   })
+}
+
+export async function extendLoan(pool, id, staffId, dueDate) {
+  if (typeof dueDate !== 'string' || !/^[1-9]\d{3}-\d{2}-\d{2}$/.test(dueDate) ||
+      !Number.isFinite(Date.parse(dueDate)) || new Date(dueDate).toISOString().slice(0, 10) !== dueDate) {
+    throw new AppError('Ngày trả mới không hợp lệ.', 400)
+  }
+  const [result] = await pool.execute(
+    `UPDATE borrow_records SET due_date = ?, processed_by = ?
+     WHERE id = ? AND status = 'borrowing' AND due_date < ? AND CURRENT_DATE < ?`,
+    [dueDate, staffId, id, dueDate, dueDate])
+  if (!result.affectedRows) {
+    throw new AppError('Chỉ có thể gia hạn phiếu đang mượn đến ngày sau hôm nay và sau hạn trả hiện tại.', 409)
+  }
+  return { id, due_date: dueDate }
 }
 
 export function returnLoan(pool, id, staffId, copyStatus, note) {
