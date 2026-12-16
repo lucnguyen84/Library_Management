@@ -127,7 +127,7 @@ test('librarian inventory, competing checkouts, return and review moderation', {
   await staff('PATCH', `/borrows/${loans[1 - winner]}/reject`, { reject_reason: 'No available copy' })
   const loanPath = '/borrows/' + loans[winner]
   const [[reservation]] = await pool.execute(
-    'SELECT status, due_date, hold_until = DATE_ADD(pickup_date, INTERVAL 2 DAY) AS correct_hold FROM borrow_records WHERE id=?', [loans[winner]])
+    'SELECT status, due_date, hold_until = DATE_ADD(pickup_date, INTERVAL 1 DAY) AS correct_hold FROM borrow_records WHERE id=?', [loans[winner]])
   assert.equal(reservation.status, 'reserved')
   assert.equal(reservation.due_date, null)
   assert.equal(reservation.correct_hold, 1)
@@ -142,7 +142,22 @@ test('librarian inventory, competing checkouts, return and review moderation', {
   assert.equal(receipt.days, 14)
   assert.equal(receipt.pickup_phone, contact.phone)
   assert.equal(receipt.pickup_address, contact.address)
+  const [[dates]] = await pool.execute(
+    `SELECT DATE_FORMAT(due_date, '%Y-%m-%d') AS original,
+            DATE_FORMAT(due_date + INTERVAL 7 DAY, '%Y-%m-%d') AS extended
+     FROM borrow_records WHERE id = ?`, [loans[winner]])
+  const extension = { due_date: dates.extended }
+  for (const token of [admin, readers[winner]]) {
+    await request('PATCH', loanPath + '/extend', token, extension, 403)
+  }
+  await staff('PATCH', loanPath + '/extend', { due_date: '2030-02-30' }, 400)
+  await staff('PATCH', loanPath + '/extend', { due_date: dates.original }, 409)
+  await staff('PATCH', loanPath + '/extend', extension)
+  const updated = await request('GET', '/borrows/me', readers[winner], undefined, 200)
+  assert.equal(updated.data.items.find(item => item.id === loans[winner]).due_date, dates.extended)
+  await staff('PATCH', loanPath + '/extend', { due_date: dates.original }, 409)
   await staff('PATCH', loanPath + '/return', { copy_status: 'damaged', condition_note: 'Repair cover' })
+  await staff('PATCH', loanPath + '/extend', { due_date: '2099-01-01' }, 409)
   assert.equal((await staff('GET', `/books/${bookId}/copies`)).items[0].status, 'damaged')
   const review = await request('POST', `/books/${bookId}/reviews`, readers[winner], { rating: 5, comment: 'Great book' }, 201)
   for (const status of ['hidden', 'visible']) {
@@ -153,7 +168,11 @@ test('librarian inventory, competing checkouts, return and review moderation', {
   await staff('PATCH', '/copies/' + copyId, { status: 'available' })
   const waiting = await request('POST', '/borrows', readers[winner], { book_id: bookId, pickup_date: date }, 201)
   const waitingId = waiting.data.id
+  await pool.execute('UPDATE borrow_records SET pickup_date = CURRENT_DATE WHERE id = ?', [waitingId])
   await staff('PATCH', '/borrows/' + waitingId + '/approve', { copy_id: copyId })
+  const [[sameDay]] = await pool.execute(
+    'SELECT TIMESTAMPDIFF(SECOND, approved_date, hold_until) AS seconds_held FROM borrow_records WHERE id = ?', [waitingId])
+  assert.equal(sameDay.seconds_held, 86400)
   await pool.execute('UPDATE borrow_records SET hold_until = NOW() WHERE id = ?', [waitingId])
   await staff('PATCH', '/borrows/' + waitingId + '/pickup', contact, 409)
   await expireReservations(pool)

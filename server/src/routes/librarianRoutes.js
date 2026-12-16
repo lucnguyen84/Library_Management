@@ -1,7 +1,7 @@
 import { Router } from 'express'
 import { pool } from '../config/db.js'
 import { authorize } from '../middlewares/authMiddleware.js'
-import { approveLoan, confirmPickup, returnLoan } from '../services/librarianLoans.js'
+import { approveLoan, confirmPickup, extendLoan, returnLoan } from '../services/librarianLoans.js'
 import { AppError } from '../utils/appError.js'
 
 function positiveId(value) {
@@ -110,6 +110,8 @@ export function createLibrarianRouter(authenticate, db = pool) {
     approveLoan(db, id, staffId, positiveId(body.copy_id)))
   action('patch', '/borrows/:id/pickup', (id, body, staffId) =>
     confirmPickup(db, id, staffId, text(body.phone, 'số điện thoại', 20, false), text(body.address, 'địa chỉ', 255, true)))
+  action('patch', '/borrows/:id/extend', (id, body, staffId) =>
+    extendLoan(db, id, staffId, body.due_date))
   action('patch', '/borrows/:id/return', (id, body, staffId) =>
     returnLoan(db, id, staffId, copyCondition(body.copy_status), text(body.condition_note, 'ghi chú', 255)))
   action('patch', '/borrows/:id/reject', async (id, body, staffId) => {

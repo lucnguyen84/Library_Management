@@ -46,6 +46,7 @@ export default function BorrowQueuePage() {
   const [statusFilter, setStatusFilter] = useState(canProcess ? 'pending' : '')
   const [search, setSearch] = useState('')
   const [detail, setDetail] = useState(null)
+  const [extension, setExtension] = useState(null)
 
   // Approve modal state
   const [approveTarget, setApproveTarget] = useState(null)
@@ -174,6 +175,31 @@ export default function BorrowQueuePage() {
       await borrowService.rejectBorrow(rejectTarget.id, { reject_reason: rejectReason.trim() })
       toast.info(`Đã từ chối phiếu mượn của ${rejectTarget.user_name}.`)
       setRejectTarget(null)
+      await loadBorrows()
+    } catch (err) {
+      setActionError(err.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const openExtension = (rec) => {
+    const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date())
+    const base = Date.parse(rec.due_date > today ? rec.due_date : today)
+    const addDays = days => new Date(base + days * 86400000).toISOString().slice(0, 10)
+    setExtension({ rec, min: addDays(1), date: addDays(14) })
+    setActionError('')
+    setDetail(null)
+  }
+
+  const handleExtension = async (e) => {
+    e.preventDefault()
+    setBusy(true)
+    setActionError('')
+    try {
+      await borrowService.extendBorrow(extension.rec.id, extension.date)
+      toast.success(`Đã gia hạn phiếu #${extension.rec.id} đến ${formatDate(extension.date)}.`)
+      setExtension(null)
       await loadBorrows()
     } catch (err) {
       setActionError(err.message)
@@ -322,10 +348,13 @@ export default function BorrowQueuePage() {
                 Xác nhận giao sách
               </Button>
             ) : detail.status === 'borrowing' ? (
+              <>
+              <Button variant="secondary" size="sm" onClick={() => openExtension(detail)}>Gia hạn</Button>
               <Button variant="accent" size="sm" onClick={() => { setDetail(null); openReturnModal(detail) }}>
                 <ArrowUUpLeft size={14} aria-hidden="true" />
                 Nhận trả
               </Button>
+              </>
             ) : (
               null
             )}
@@ -351,6 +380,26 @@ export default function BorrowQueuePage() {
               <dd className="meta-item__value">{value || '—'}</dd>
             </div>)}
           </dl>
+        </Modal>
+      )}
+      {extension && (
+        <Modal isOpen title={`Gia hạn phiếu #${extension.rec.id}`} onClose={() => !busy && setExtension(null)}
+          footer={<>
+            <Button variant="secondary" disabled={busy} onClick={() => setExtension(null)}>Hủy</Button>
+            <Button type="submit" form="extend-loan" disabled={busy}>{busy ? 'Đang lưu…' : 'Xác nhận gia hạn'}</Button>
+          </>}>
+          <form id="extend-loan" className="form-stack" onSubmit={handleExtension}>
+            <div>
+              <strong>{extension.rec.book_title}</strong>
+              <div>{extension.rec.user_name} · {extension.rec.copy_barcode}</div>
+            </div>
+            <div>Hạn trả hiện tại: <strong>{formatDate(extension.rec.due_date)}</strong></div>
+            <FormField id="extended-date" label="Hạn trả mới" required error={actionError}>
+              <input id="extended-date" className="field__input" type="date" required disabled={busy}
+                min={extension.min} value={extension.date}
+                onChange={e => setExtension({ ...extension, date: e.target.value })} />
+            </FormField>
+          </form>
         </Modal>
       )}
       {/* APPROVE MODAL */}
@@ -421,7 +470,7 @@ export default function BorrowQueuePage() {
             )}
           </FormField>
 
-          <p className="text-sm text-muted">Giữ sách đến hết ngày kế tiếp ngày hẹn lấy. Hạn trả được tính khi giao sách.</p>
+          <p className="text-sm text-muted">Giữ sách đến hết ngày hẹn lấy. Nếu duyệt trong ngày hẹn, sách được giữ 24 giờ từ lúc duyệt.</p>
         </form>
       </Modal>
 
