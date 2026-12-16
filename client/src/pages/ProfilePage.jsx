@@ -78,7 +78,7 @@ export default function ProfilePage() {
     e.preventDefault()
     const errs = {
       current_password: settingPassword || pwForm.current_password.trim() ? ''
-        : 'Nhập mật khẩu hiện tại hoặc đăng nhập lại bằng Google để đặt mật khẩu thư viện.',
+        : 'Vui lòng nhập mật khẩu hiện tại.',
       new_password: validatePassword(pwForm.new_password, 'mật khẩu mới'),
       confirm_password:
         pwForm.confirm_password !== pwForm.new_password ? 'Mật khẩu xác nhận không khớp.' : '',
@@ -96,6 +96,7 @@ export default function ProfilePage() {
       if (until) updateUser(previous => ({ ...previous, googlePasswordUntil: null }))
       toast.success(settingPassword ? 'Đã đặt mật khẩu đăng nhập thư viện.' : 'Đã đổi mật khẩu thành công.')
     } catch (err) {
+      if (settingPassword && err.status === 409) updateUser(previous => ({ ...previous, googlePasswordUntil: null }))
       toast.error(err.message)
     } finally {
       setSavingPw(false)

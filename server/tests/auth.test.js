@@ -216,6 +216,7 @@ describe('Auth API (/api/auth)', () => {
     const google = await requestJson(baseUrl, '/api/auth/google', {
       method: 'POST', body: { credential: 'token-new-user' },
     })
+    assert.equal(google.data.user.googlePasswordUntil, null)
     const password = await requestJson(baseUrl, '/api/auth/login', {
       method: 'POST', body: credentials,
     })
@@ -395,17 +396,30 @@ describe('Auth API (/api/auth)', () => {
     assert.equal((await change(token, body)).status, 200)
     assert.equal((await me()).googlePasswordUntil, null)
     assert.equal((await change(token, body)).status, 409)
+    await requestJson(baseUrl, '/api/auth/logout', { method: 'POST', token })
+    const again = await requestJson(baseUrl, '/api/auth/google', {
+      method: 'POST', body: { credential: 'token-new-user' },
+    })
+    const nextToken = again.data.token
+    assert.equal(again.data.user.googlePasswordUntil, null)
+    assert.equal((await requestJson(baseUrl, '/api/auth/me', { token: nextToken })).data.user.googlePasswordUntil, null)
+    const next = { new_password: 'Updated123' }
+    assert.equal((await change(nextToken, next)).status, 400)
+    assert.equal((await change(nextToken, { ...next, current_password: 'wrong123' })).status, 400)
     const password = await requestJson(baseUrl, '/api/auth/login', {
       method: 'POST', body: { email: user.email, password: body.new_password },
     })
     assert.equal(password.status, 200)
     assert.equal((await change(password.data.token, { ...body, googleProof: true })).status, 400)
-    assert.equal((await change(password.data.token, { ...body, current_password: body.new_password })).status, 200)
+    assert.equal((await change(nextToken, { ...next, current_password: body.new_password })).status, 200)
+    assert.equal((await requestJson(baseUrl, '/api/auth/login', {
+      method: 'POST', body: { email: user.email, password: next.new_password },
+    })).status, 200)
   })
 
-  it('expires the Google password setup window for an existing account', async () => {
+  it('expires the Google password setup window for a passwordless account', async () => {
     const { data } = await requestJson(baseUrl, '/api/auth/google', {
-      method: 'POST', body: { credential: 'token-existing-librarian' },
+      method: 'POST', body: { credential: 'token-new-user' },
     })
     assert.ok(data.user.googlePasswordUntil)
     clock += 600001
@@ -429,7 +443,7 @@ describe('Auth API (/api/auth)', () => {
     assert.equal(invalid.status, 401)
   })
 
-  it('POST /api/auth/google creates new active member with bcrypt hash and valid JWT', async () => {
+  it('POST /api/auth/google creates a passwordless active member with valid JWT', async () => {
     const { status, data } = await requestJson(baseUrl, '/api/auth/google', {
       method: 'POST',
       body: { credential: 'token-new-user' },
@@ -446,7 +460,9 @@ describe('Auth API (/api/auth)', () => {
 
     const stored = await userModel.findByEmail('newgoogle@example.com')
     assert.ok(stored)
-    assert.ok(stored.password_hash.startsWith('$2'))
+    assert.equal((await requestJson(baseUrl, '/api/auth/login', {
+      method: 'POST', body: { email: stored.email, password: stored.password_hash },
+    })).status, 401)
 
     const meRes = await requestJson(baseUrl, '/api/auth/me', { token: data.token })
     assert.equal(meRes.status, 200)

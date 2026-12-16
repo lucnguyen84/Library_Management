@@ -10,6 +10,9 @@ import { validateLoginInput, validateRegisterInput, validateProfileInput } from 
 import { createRegistrationOtp, sendRegistrationEmail } from './registrationOtp.js'
 
 const BCRYPT_SALT_ROUNDS = 10
+// Only an explicit non-bcrypt marker permits first-time setup. Legacy hashes stay protected.
+const GOOGLE_ONLY_PREFIX = '!google-only:'
+const isGoogleOnly = user => user?.password_hash?.startsWith(GOOGLE_ONLY_PREFIX) === true
 
 /**
  * Creates the authentication service handling registration, login, and session lookup.
@@ -31,7 +34,7 @@ export function createAuthService({
   const passwordTag = user => crypto.createHmac('sha256', jwtSecret)
     .update(JSON.stringify(['google-password', user.id, user.email, user.password_hash])).digest('hex')
   function canSetPassword(user, proof) {
-    return proof?.until > clock() && proof.tag === passwordTag(user)
+    return isGoogleOnly(user) && proof?.until > clock() && proof.tag === passwordTag(user)
   }
   function sessionUser(user, proof) {
     return { ...toPublicUser(user), googlePasswordUntil: canSetPassword(user, proof) ? proof.until : null }
@@ -118,11 +121,13 @@ export function createAuthService({
       }
       const user = await userModel.findById(id)
       if (!user || user.status !== 'active') throw new AppError('Phiên đăng nhập không hợp lệ.', 401)
-      if (!current_password && proof && !canSetPassword(user, proof)) {
-        throw new AppError('Vui lòng đăng nhập lại bằng Google hoặc nhập mật khẩu hiện tại.', 409)
-      }
-      if (!canSetPassword(user, proof) &&
-          (typeof current_password !== 'string' || !await bcrypt.compare(current_password, user.password_hash))) {
+      if (isGoogleOnly(user)) {
+        if (!canSetPassword(user, proof)) {
+          throw new AppError('Vui lòng đăng nhập lại bằng Google để đặt mật khẩu lần đầu.', 409)
+        }
+      } else if (!current_password || typeof current_password !== 'string') {
+        throw new AppError('Vui lòng nhập mật khẩu hiện tại.', proof ? 409 : 400)
+      } else if (!await bcrypt.compare(current_password, user.password_hash)) {
         throw new AppError('Mật khẩu hiện tại không chính xác.', 400)
       }
       const hash = await bcrypt.hash(new_password, BCRYPT_SALT_ROUNDS)
@@ -177,9 +182,7 @@ export function createAuthService({
 
       let user = await userModel.findByEmail(googleProfile.email)
       if (!user) {
-        // Satisfy NOT NULL password_hash without storing a guessable password or modifying DB schema.
-        const randomPassword = crypto.randomBytes(32).toString('hex')
-        const password_hash = await bcrypt.hash(randomPassword, BCRYPT_SALT_ROUNDS)
+        const password_hash = GOOGLE_ONLY_PREFIX + crypto.randomUUID()
 
         try {
           user = await userModel.createMember({
@@ -208,10 +211,10 @@ export function createAuthService({
         )
       }
 
-      const proof = {
+      const proof = isGoogleOnly(user) ? {
         until: Math.min(googleProfile.issuedAt, clock()) + 10 * 60_000,
         tag: passwordTag(user),
-      }
+      } : undefined
       const token = signAccessToken(user, jwtSecret, jwtExpiresIn, proof)
       return { token, user: sessionUser(user, proof) }
     },
